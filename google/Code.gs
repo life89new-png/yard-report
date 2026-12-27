@@ -1,0 +1,133 @@
+/**
+ * Yard Report – data, sync and email, inside a Google Sheet.
+ * Paste into Extensions > Apps Script of an empty sheet. Setup steps: README.md
+ * @OnlyCurrentDoc
+ */
+
+// رمز الدخول للموظفين: اكتبه بين علامتي الاقتباس، ٦ خانات أو أكثر
+// Access code for the employees: between the quotes, 6 characters or more
+const PIN = '';
+
+const COLS = ['report', 'used', 'finished', 'names', 'updated', 'data']; // data continues in the next columns
+const CELL = 45000; // a cell holds at most 50,000 characters
+
+function doGet() {
+  return reply_({ app: 'yard-report', ready: PIN.length >= 6 });
+}
+
+function doPost(e) {
+  try {
+    const body = JSON.parse(e.postData.contents);
+    checkPin_(body.pin);
+    const action = { sync: sync_, reports: reports_, report: report_, settings: settings_, send: send_ }[body.action];
+    if (!action) fail_(400, 'unknown action');
+    return reply_(Object.assign({ status: 200 }, action(body)));
+  } catch (err) {
+    return reply_({ status: err.status || 500, error: String(err.message || err) });
+  }
+}
+
+function reply_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function fail_(status, message) { throw Object.assign(new Error(message), { status: status }); }
+
+// 20 wrong codes within 10 minutes lock sign-in, so the code cannot be guessed. Phones keep recording meanwhile.
+function checkPin_(pin) {
+  if (PIN.length < 6) fail_(500, 'PIN is not set in the script');
+  const cache = CacheService.getScriptCache(), key = 'wrong' + Math.floor(Date.now() / 600000), wrong = Number(cache.get(key) || 0);
+  if (wrong >= 20) fail_(429, 'too many wrong codes');
+  if (String(pin) !== PIN) { cache.put(key, String(wrong + 1), 700); fail_(401, 'wrong code'); }
+}
+
+function locked_(work) { // one phone at a time, so nothing is overwritten
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) fail_(503, 'busy');
+  try { return work(); } finally { lock.releaseLock(); }
+}
+
+/* ---- One row per report ---- */
+function table_() {
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = book.getSheetByName('Reports');
+  if (!sheet) {
+    sheet = book.insertSheet('Reports');
+    sheet.getRange(1, 1, 1, COLS.length).setValues([COLS]);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+function index_(sheet) { // [{id, used, finished, names, row}], newest first
+  const n = sheet.getLastRow() - 1;
+  if (n < 1) return [];
+  return sheet.getRange(2, 1, n, 4).getValues()
+    .map((r, i) => ({ id: String(r[0]), used: r[1] === 'yes', finished: r[2] === 'yes', names: String(r[3]), row: i + 2 }))
+    .filter(r => r.id).sort((a, b) => a.id < b.id ? 1 : -1);
+}
+function read_(sheet, row) {
+  const width = sheet.getLastColumn() - COLS.length + 1;
+  const text = sheet.getRange(row, COLS.length, 1, width).getValues()[0].map(c => String(c).slice(1)).join('');
+  return text ? JSON.parse(text) : {};
+}
+function write_(sheet, row, id, items) {
+  const text = JSON.stringify(items), cells = [];
+  for (let i = 0; i < text.length; i += CELL) cells.push('|' + text.slice(i, i + CELL)); // the mark keeps Sheets from reading it as a number or formula
+  const live = Object.keys(items).filter(k => !items[k].del);
+  const names = live.filter(k => k.indexOf('name:') === 0).map(k => items[k].v).join(', ');
+  const line = [id, live.some(k => /^(e|c|door):/.test(k)) ? 'yes' : '', items['meta:finished'] && !items['meta:finished'].del ? 'yes' : '', names, new Date().toISOString()].concat(cells);
+  const width = Math.max(line.length, sheet.getLastColumn());
+  while (line.length < width) line.push('');
+  if (sheet.getMaxColumns() < width) sheet.insertColumnsAfter(sheet.getMaxColumns(), width - sheet.getMaxColumns());
+  if (sheet.getMaxRows() < row) sheet.insertRowsAfter(sheet.getMaxRows(), row - sheet.getMaxRows());
+  sheet.getRange(row, 1, 1, width).setNumberFormat('@').setValues([line]);
+}
+function checkId_(id) { if (!/^\d{4}-\d\d-\d\d-(1D|2N)$/.test(id)) fail_(400, 'bad report id'); return id; }
+
+/* ---- Actions ---- */
+function sync_(body) { // the latest change of every record wins
+  const id = checkId_(body.id), limit = Date.now() + 600000; // a phone with a wrong clock must not win forever
+  return locked_(() => {
+    const sheet = table_(), list = index_(sheet), at = list.find(r => r.id === id), items = at ? read_(sheet, at.row) : {};
+    let changed = false;
+    Object.keys(body.items || {}).forEach(key => {
+      const rec = body.items[key];
+      if (key.length > 80 || !rec || typeof rec.t !== 'number') fail_(400, 'bad record');
+      rec.t = Math.min(rec.t, limit);
+      if (!items[key] || rec.t > items[key].t) { items[key] = rec; changed = true; }
+    });
+    if (Object.keys(items).length > 5000) fail_(400, 'too many records');
+    if (changed) { write_(sheet, at ? at.row : sheet.getLastRow() + 1, id, items); SpreadsheetApp.flush(); }
+    const prev = list.find(r => r.id < id && r.used); // a shift that was only opened does not count
+    return { items: items, prev: prev ? { id: prev.id, items: read_(sheet, prev.row) } : null, settings: getSettings_() };
+  });
+}
+function reports_() {
+  return { reports: index_(table_()).slice(0, 200).map(r => ({ id: r.id, finished: r.finished, names: r.names ? [r.names] : [] })) };
+}
+function report_(body) {
+  const sheet = table_(), at = index_(sheet).find(r => r.id === checkId_(body.id));
+  return { id: body.id, items: at ? read_(sheet, at.row) : {} };
+}
+function getSettings_() {
+  return JSON.parse(PropertiesService.getScriptProperties().getProperty('settings') || '{"emails":[],"auto":true}');
+}
+function settings_(body) {
+  const emails = (body.emails || []).map(e => String(e).trim()).filter(Boolean);
+  if (emails.length > 20 || !emails.every(e => /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(e))) fail_(400, 'bad email address');
+  const saved = { emails: emails, auto: !!body.auto };
+  PropertiesService.getScriptProperties().setProperty('settings', JSON.stringify(saved));
+  return saved;
+}
+function send_(body) { // from the sheet owner's Gmail, to the saved addresses only
+  const id = checkId_(body.id), key = 'sent' + String(body.token).slice(0, 60);
+  return locked_(() => {
+    const cache = CacheService.getScriptCache(), before = cache.get(key);
+    if (before) return { sent: JSON.parse(before) }; // the phone lost the answer and asked again: do not send twice
+    const to = getSettings_().emails;
+    if (!to.length) fail_(400, 'no email address saved');
+    const pdf = Utilities.base64Decode(body.pdf), shift = id.slice(-1) === 'N' ? 'Night' : 'Day', title = 'Yard Report ' + id.slice(0, 10) + ' ' + shift;
+    if (String.fromCharCode(pdf[0], pdf[1], pdf[2], pdf[3]) !== '%PDF') fail_(400, 'bad file');
+    MailApp.sendEmail({ to: to.join(','), subject: title, body: title + ' is attached.', name: 'Yard Report',
+      attachments: [Utilities.newBlob(pdf, 'application/pdf', 'yard-report-' + id + '.pdf')] });
+    cache.put(key, JSON.stringify(to), 21600);
+    return { sent: to };
+  });
+}

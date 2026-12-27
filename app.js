@@ -1,0 +1,552 @@
+'use strict';
+{
+const S = Sheet, esc = S.esc, app = document.getElementById('app');
+const hosted = !!window.claude || /claude/.test(location.hostname); // shown inside a claude.ai page: no server, no printing
+
+/* ---- Text ---- */
+const TEXT = {
+  title: ['تقرير الساحة', 'Yard report'], name: ['اسم الموظف', 'Employee name'], day: ['نهاري', 'Day'], night: ['ليلي', 'Night'], shift: ['الشفت', 'Shift'],
+  start: ['ابدأ', 'Start'], resume: ['أكمل من حيث توقفت', 'Continue where you stopped'], needName: ['اكتب اسمك أولاً', 'Enter your name first'],
+  old: ['التقارير السابقة', 'Past reports'], settings: ['الإعدادات', 'Settings'], home: ['الرئيسية', 'Home'], back: ['رجوع', 'Back'],
+  pick: ['من وين بدك تبدأ؟', 'Where do you want to start?'], doneTag: ['تم ✓', 'Done ✓'], prevLeft: ['من الشفت السابق', 'from last shift'], recorded: ['مسجّل', 'recorded'],
+  kempty: ['Kroger فاضي', 'Kroger Empty'], kfull: ['Kroger سالفج', 'Kroger Salvage'], out: ['Out Carrier', 'Out Carrier'], empty: ['فاضي شركات', 'Company Empty'], more: ['المزيد', 'More'],
+  doors: ['In Doors – الأبواب', 'In Doors'], emptyBtn: ['Empty – الفاضي', 'Empty'], door: ['باب', 'Door'], recvAsk: ['في RTI بالأبواب من 401 إلى 409؟', 'Any RTI at doors 401 to 409?'], recvHelp: ['أدخل رقم التريلا فقط بدون رقم الباب. إذا ما في، اضغط التالي.', 'Enter only the trailer number, not the door. If there is none, press Next.'],
+  trailer: ['رقم التريلا', 'Trailer number'], howMany: ['عدد التريلات', 'Number of trailers'], next: ['التالي', 'Next'], skip: ['تخطّي', 'Skip'], noTrailer: ['الباب فاضي Ø', 'No trailer Ø'],
+  add: ['إضافة', 'Add'], save: ['حفظ', 'Save'], del: ['حذف', 'Delete'], cancel: ['إلغاء', 'Cancel'], finish: ['انتهاء', 'Done'], areaDone: ['انتهيت من المنطقة', 'Area finished'],
+  who33: ['لمين التريلا؟', 'Whose trailer?'], other: ['أخرى', 'Other'], coName: ['اسم الشركة', 'Company name'], need33: ['اختر النوع أولاً', 'Choose the type first'],
+  load: ['نوع الحمولة', 'Load'], otherLoad: ['حمولة أخرى', 'Other load'], whatLoad: ['شو محمّلة؟', 'What is it loaded with?'], needLoad: ['اكتب نوع الحمولة', 'Enter the load'],
+  prevHead: ['من التقرير السابق – اختر الموجود', 'From the last report – tap what is still here'], prevElse: ['كانت بمكان آخر بالساحة', 'Was elsewhere in the yard'], badHead: ['التريلات الثابتة والسابقة – اختر الموجود', 'Known trailers – tap what is here'], allBad: ['اختيار كل Bad Plastic', 'Select all Bad Plastic'], addSel: ['إدخال المختار', 'Add selected'],
+  dup: ['الرقم مسجّل مسبقاً في', 'Already recorded at'], again: ['اضغط مرة ثانية للإدخال', 'Press again to add it anyway'], added: ['تمت الإضافة', 'Added'], saved: ['تم الحفظ', 'Saved'], deleted: ['تم الحذف', 'Deleted'],
+  total: ['المجموع', 'Total'], reserve: ['Reserve Trailer', 'Reserve trailer'], note: ['ملاحظة', 'Note'], power: ['Power Outage', 'Power outage'], noteText: ['المعلومات', 'Details'], otherTitle: ['اسم الشيء', 'What is it?'],
+  numOpt: ['رقم التريلا (اختياري)', 'Trailer number (optional)'], fillOne: ['اكتب المعلومات أولاً', 'Enter the details first'],
+  review: ['إنهاء التقرير', 'Finish report'], preview: ['عرض التقرير', 'View report'], missing: ['مناطق لم تنتهِ', 'Areas not finished'], unconf: ['تريلات من الشفت السابق لم يتم تأكيدها', 'Last shift’s trailers not confirmed'],
+  unconfHelp: ['ستُعتبر خارج الساحة ولن تظهر للشفت القادم.', 'They count as gone and will not be offered to the next shift.'], allGood: ['كل شيء مكتمل.', 'Everything is complete.'], finishNow: ['إنهاء وإرسال', 'Finish and send'], finishOnly: ['إنهاء', 'Finish'],
+  email: ['إرسال بالإيميل', 'Send by email'], print: ['طباعة', 'Print'], pdf: ['حفظ PDF', 'Save PDF'], share: ['مشاركة PDF', 'Share PDF'], zoom: ['تكبير', 'Zoom'], edit: ['تعديل', 'Edit'], newShift: ['شفت جديد', 'New shift'],
+  sending: ['جاري الإرسال…', 'Sending…'], sent: ['تم إرسال الإيميل إلى', 'Email sent to'], queued: ['لا يوجد اتصال. سيُرسل الإيميل تلقائياً عند رجوع الشبكة.', 'No connection. The email will go out when the signal returns.'],
+  staff: ['رابط الموظفين', 'Link for employees'], copy: ['نسخ الرابط', 'Copy link'], copied: ['تم النسخ', 'Copied'], gurl: ['رابط Google (Web app URL)', 'Google link (Web app URL)'], connect: ['ربط', 'Connect'], disconnect: ['فصل هذا الجهاز', 'Disconnect this device'], badLink: ['الرابط غير صحيح', 'That link is not right'],
+  checking: ['جاري الاتصال…', 'Connecting…'], noReach: ['لم يصل إلى Google. تأكد من الشبكة، ومن أن النشر على Anyone', 'Could not reach Google. Check the signal, and that the script is deployed for Anyone'],
+  noAddr: ['أضف إيميل من الإعدادات أولاً', 'Add an email address in Settings first'], mailFail: ['فشل إرسال الإيميل', 'The email could not be sent'],
+  emails: ['الإيميلات (إيميل بكل سطر)', 'Email addresses (one per line)'], auto: ['إرسال نسخة تلقائياً عند الانتهاء', 'Send a copy automatically when finished'], badMail: ['إيميل غير صحيح', 'That email address is not valid'], needNet: ['يلزم اتصال بالشبكة', 'This needs a connection'],
+  trial: ['نسخة تجربة: البيانات محفوظة على هذا الجهاز فقط، والإيميل والطباعة يعملان بعد الربط مع Google.', 'Trial copy: data stays on this device only. Email and printing work once it is connected to Google.'],
+  local: ['غير مربوط بـ Google: البيانات على هذا الجهاز فقط. اربطه من الإعدادات.', 'Not connected to Google: data stays on this device only. Connect it in Settings.'], pin: ['رمز الدخول', 'Access code'], pinBad: ['الرمز غير صحيح', 'Wrong code'], pinLock: ['محاولات كثيرة، انتظر ١٠ دقائق', 'Too many tries, wait 10 minutes'], enter: ['دخول', 'Enter'],
+  reset: ['إعادة ضبط', 'Reset'], resetPick: ['شو بدك تمسح؟', 'What do you want to clear?'], resetAll: ['كل إدخالات هذا الشفت', 'Everything in this shift'], resetWipe: ['مسح كل التقارير والبدء من جديد', 'Delete all reports and start over'],
+  resetSure: ['سيتم المسح ولا يمكن التراجع:', 'This will be cleared and cannot be undone:'], resetYes: ['نعم، امسح', 'Yes, clear it'], resetKeep: ['التريلات المقترحة من الشفت السابق تبقى.', 'Trailers offered from the last shift stay.'], resetWarn: ['يشمل كل الشفتات المحفوظة على هذا الجهاز.', 'This includes every shift saved on this device.'], resetDone: ['تم المسح', 'Cleared'],
+  finBanner: ['هذا التقرير مكتمل.', 'This report is finished.'], prevDay: ['اليوم السابق', 'Previous day'], nextDay: ['اليوم التالي', 'Next day'],
+  offline: ['بدون اتصال – محفوظ على الجهاز', 'Offline – saved on this phone'], shiftOver: ['هذا تقرير شفت سابق. بدك تبدأ شفت جديد؟', 'This report is from an earlier shift. Start a new one?'], none: ['لا يوجد', 'None yet'],
+  full: ['ذاكرة الجهاز ممتلئة، لم يتم الحفظ', 'This phone’s storage is full, not saved'], loadFail: ['تعذّر فتح التقرير', 'The report could not be opened'], trailers: ['تريلا', 'trailers'], finished: ['مكتمل', 'finished'], unfinished: ['غير مكتمل', 'not finished'], noFile: ['تعذّر حفظ الملف', 'The file could not be saved'],
+};
+const t = k => TEXT[k][cfg.lang === 'ar' ? 0 : 1];
+
+/* ---- Saved on the phone ---- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('yard.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('yard.' + k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+let seq = 0; // keeps records made in the same moment in the order they were made
+const uid = () => Date.now().toString(36) + (seq++ % 1296).toString(36).padStart(2, '0') + Math.random().toString(36).slice(2, 8);
+const cfg = store.get('cfg', null) || { lang: /^ar/i.test(navigator.language) ? 'ar' : 'en', name: '', pin: '', dev: uid(), api: '', emails: [], auto: true, outbox: [] };
+const saveCfg = () => store.set('cfg', cfg);
+let id = store.get('cur', null), items = id ? store.get('r.' + id, {}) : {}, prev = null, stack = store.get('nav', null) || [{ v: 'start' }];
+let online = true, viewing = null, needPin = false, start = null, dupOk = '', history = null, zoom = false;
+const nav = () => stack[stack.length - 1];
+
+function reportIds() {
+  const out = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('yard.r.')) out.push(k.slice(7)); } } catch {}
+  return out.sort().reverse();
+}
+const used = its => S.live(its).some(r => /^(e|c|door):/.test(r.key));
+function localPrev() {
+  for (const i of reportIds()) if (i < id) { const its = store.get('r.' + i, {}); if (used(its)) return { id: i, items: its }; }
+  return null;
+}
+function put(key, rec) { // every change goes through here
+  const old = items[key];
+  const now = Math.max(Date.now(), old ? old.t + 1 : 0);
+  items[key] = { c: old && old.c || now, ...rec, t: now };
+  if (!store.set('r.' + id, items)) toast(t('full'));
+  edits++; queueSync();
+}
+const remove = key => put(key, { del: true });
+
+/* ---- Shift: 5:00 to 17:00 is day; a night report belongs to the date it began ---- */
+const pad2 = n => String(n).padStart(2, '0');
+const shiftId = (d, k) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}-${k === 'D' ? '1D' : '2N'}`;
+function shiftNow() {
+  const d = new Date(), h = d.getHours(), day = h >= 5 && h < 17;
+  if (h < 5) d.setDate(d.getDate() - 1);
+  return shiftId(d, day ? 'D' : 'N');
+}
+function moveDay(i, n) { const d = new Date(+i.slice(0, 4), +i.slice(5, 7) - 1, +i.slice(8, 10) + n, 12); return shiftId(d, i.slice(-1)); }
+const nextShift = i => i.endsWith('D') ? i.slice(0, 10) + '-2N' : moveDay(i, 1).slice(0, 10) + '-1D';
+// A finished report is followed by the next shift, even when that one is started early.
+function suggestShift() { const now = shiftNow(); return id && now <= id && S.val(items, 'meta:finished') ? nextShift(id) : now; }
+const idText = i => `${i.slice(0, 10)} ${t(i.endsWith('N') ? 'night' : 'day')}`;
+
+/* ---- The Google Sheet: cfg.api is the deployment id of its script ---- */
+const apiId = s => (/^[\w-]{20,}$/.exec(s) || [])[0] || (/\/s\/([\w-]{20,})(?:\/|$)/.exec(s) || [])[1] || '';
+const staffLink = () => location.origin + location.pathname + '#s=' + cfg.api;
+async function api(action, body, ms = 40000) {
+  // Plain text on purpose: Google Apps Script does not answer the extra check browsers make for JSON.
+  const r = await fetch(`https://script.google.com/macros/s/${cfg.api}/exec`, { method: 'POST', signal: AbortSignal.timeout(ms), body: JSON.stringify({ ...body, action, pin: cfg.pin }) });
+  const j = await r.json(); // an error page from Google is not JSON and counts as no connection
+  if (j.status !== 200) { const e = new Error(j.error); if (j.status !== 503) e.status = j.status; throw e; }
+  return j;
+}
+let timer, syncing = null, edits = 0;
+function queueSync() { clearTimeout(timer); timer = setTimeout(sync, 1500); }
+function sync() { return syncing = syncing || doSync().finally(() => { syncing = null; }); }
+async function doSync() {
+  if (!cfg.api || !id || needPin) return false;
+  const at = id, before = edits, wasOnline = online;
+  try {
+    const r = await api('sync', { id: at, items });
+    online = true;
+    Object.assign(cfg, { emails: r.settings.emails, auto: r.settings.auto }); saveCfg();
+    if (r.prev) { store.set('r.' + r.prev.id, r.prev.items); }
+    if (id !== at) return false;
+    const prevChanged = JSON.stringify(prev) !== JSON.stringify(r.prev || localPrev());
+    prev = r.prev || localPrev();
+    const changed = S.merge(items, r.items);
+    if (changed) store.set('r.' + id, items);
+    if (edits !== before) queueSync(); // typed while this was on its way
+    if (changed || prevChanged || !wasOnline) softRender();
+    await flushOutbox();
+    return true;
+  } catch (e) {
+    if (e.status === 401) { needPin = true; render(); }
+    else if (online) { online = false; softRender(); }
+    return false;
+  }
+}
+async function flushOutbox() {
+  for (const { id: rid, token } of [...cfg.outbox]) {
+    try { const to = await mail(rid, token); toast(t('sent') + ' ' + to); }
+    catch (e) { if (!e.status) return; toast(t('mailFail')); }
+    cfg.outbox = cfg.outbox.filter(x => x.token !== token); saveCfg();
+  }
+}
+const b64 = blob => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.onerror = no; f.readAsDataURL(blob); });
+async function mail(rid, token) {
+  const its = rid === id ? items : store.get('r.' + rid, null) || (await api('report', { id: rid })).items;
+  const r = await api('send', { id: rid, token, pdf: await b64(await S.toPDF({ id: rid, items: its })) }, 60000);
+  return r.sent.join(', ');
+}
+async function sendMail(rid) {
+  if (!cfg.emails.length) return toast(t('noAddr'));
+  const token = uid(); // the same token on a retry, so an email is never sent twice
+  toast(t('sending'), 60000);
+  if (rid === id) await sync();
+  try { toast(t('sent') + ' ' + await mail(rid, token), 5000); }
+  catch (e) {
+    if (e.status) return toast(t('mailFail') + ' (' + e.message + ')', 6000);
+    cfg.outbox.push({ id: rid, token });
+    saveCfg(); toast(t('queued'), 5000);
+  }
+}
+
+/* ---- Moving between screens; the position and the unsaved number are kept ---- */
+const saveNav = () => store.set('nav', stack.filter(n => n.v !== 'report' || n.id === id));
+function push(n) { dupOk = ''; stack.push(n); saveNav(); render(true); }
+function pop() { dupOk = ''; if (stack.length > 1) stack.pop(); saveNav(); render(true); }
+function swap(n) { dupOk = ''; stack[stack.length - 1] = n; saveNav(); render(true); }
+function goHome() { dupOk = ''; stack = [{ v: 'home' }]; saveNav(); render(true); }
+let toastTimer;
+function toast(s, ms = 2200) { const el = document.getElementById('toast'); el.textContent = s; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), ms); }
+
+/* ---- Lookups ---- */
+const siteOf = s => S.SITES.find(x => x.id === s);
+const siteName = s => s === 'yard' ? '400 Site – Yard' : s === 'recv' ? '400 Site' : s === 'reserve' ? 'Reserve' : siteOf(s) ? siteOf(s).name : '';
+const doorName = d => `${t('door')} ${d}`;
+const doorRec = d => { const r = items['door:' + d]; return r && !r.del ? r : null; };
+const done = s => !!S.val(items, 'done:' + s);
+function whereIs(n, except) {
+  for (const r of S.live(items)) if (r.n === n && r.key !== except) {
+    if (r.key.startsWith('door:')) return doorName(r.key.slice(5));
+    if (r.key.startsWith('e:')) return `${siteName(r.site)} – ${S.company(r.co).name}`;
+  }
+  return '';
+}
+const prevEntries = () => prev ? S.carried(prev.items) : [];
+// What to offer on a list: last shift's trailers, and in the yard also the permanent ones.
+function offered(co) {
+  const old = prevEntries().filter(r => r.co === co), known = new Set(old.map(r => r.n));
+  return co !== 'yard' ? old : [...S.BAD_TRAILERS.filter(n => !known.has(n)).map(n => ({ key: 'fix:' + n, co, cat: 'Bad Plastic pallets', n, site: 'yard' })), ...old];
+}
+const hereNow = n => entriesNow().some(r => r.n === n);
+const entriesNow = () => S.live(items).filter(r => r.key.startsWith('e:') || r.key.startsWith('door:'));
+const unconfirmed = () => prevEntries().filter(r => !hereNow(r.n));
+const coEntries = (co, site) => S.entries(items).filter(r => r.co === co && r.site === site);
+const label = r => r.cat === 'Other' ? r.txt : r.cat;
+
+/* ---- Pieces of a screen ---- */
+const btn = (a, text, cls = '', x = '') => `<button type="button" data-a="${a}" data-x="${esc(x)}" class="${cls}">${text}</button>`;
+const head = (title, sub = '') => `<header>${stack.length > 1 ? btn('back', cfg.lang === 'ar' ? '→' : '←', '', '').replace('<button', `<button aria-label="${t('back')}"`) : ''}<h1><bdi>${esc(title)}</bdi>${sub ? `<small><bdi>${esc(sub)}</bdi></small>` : ''}</h1>${nav().v !== 'home' ? btn('home', t('home')) : btn('lang', cfg.lang === 'ar' ? 'English' : 'العربية')}</header>${cfg.api && !online ? `<div class="note">${t('offline')}</div>` : ''}`;
+function quick() {
+  const kc = k => S.total(items, k + '.multi') + S.total(items, k + '.dry');
+  const co = S.COMPANIES.reduce((s, c) => s + S.total(items, c.id), 0);
+  return `<nav class="quick">${[['kempty', kc('kempty')], ['kfull', kc('kfull')], ['out', S.total(items, 'out')], ['empty', co], ['more', '+']].map(([k, n]) => btn('quick', `<b class="num">${n}</b>${t(k)}`, '', k)).join('')}</nav>`;
+}
+// The number pad is part of the page, so digits are always ready and the phone keyboard never opens here.
+function pad(hint, enter, acts = '', cls = 'primary') {
+  const n = nav();
+  return `<div class="pad">${dupOk ? `<p class="warn" role="alert">${t('dup')} ${esc(dupOk)}. ${t('again')}</p>` : ''}<div class="show" id="show" data-hint="${esc(hint)}" aria-label="${esc(hint)}">${esc(n.draft || '')}</div>
+  <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => btn('key', k, '', k)).join('')}${btn('key', '⌫', '', 'back').replace('<button', `<button aria-label="${t('del')}"`)}${btn('key', 0, '', 0)}${btn('enter', enter, cls)}</div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+}
+const selAct = () => (nav().sel || []).length ? btn('addSel', `${t('addSel')} (${nav().sel.length})`, 'primary') : '';
+const editActs = () => btn('del', t('del'), 'danger') + btn('cancelEdit', t('cancel'));
+
+function loadBody(n) { // adding loaded trailers: last shift's list, kind of load, what is recorded
+  const c = S.company(n.co), at = loadSite(n), mine = coEntries(n.co, at), old = offered(n.co), seen = new Set();
+  const chip = r => { if (seen.has(r.n)) return ''; seen.add(r.n); const got = hereNow(r.n); return btn(got ? 'noop' : 'sel', `<span class="num">${esc(r.n)}</span>${label(r) ? `<small>${esc(label(r))}</small>` : ''}`, got ? 'got' : (n.sel || []).includes(r.key) ? 'on' : '', r.key).replace('<button', `<button aria-pressed="${got || (n.sel || []).includes(r.key)}"`); };
+  const here = old.filter(r => r.site === at).map(chip).join(''), away = old.filter(r => r.site !== at).map(chip).join('');
+  const badLeft = old.filter(r => r.cat === 'Bad Plastic pallets' && !hereNow(r.n) && !(n.sel || []).includes(r.key)).length && n.co === 'yard';
+  const cats = c.cats[0] ? [...c.cats, 'Other'] : [];
+  return (n.co === 'recv' ? `<h2>${t('recvAsk')}</h2><p class="mute">${t('recvHelp')}</p>` : '')
+    + (here ? `<h2>${t(n.co === 'yard' ? 'badHead' : 'prevHead')}</h2>${badLeft ? `<p style="margin-bottom:10px">${btn('allBad', t('allBad'), 'primary wide')}</p>` : ''}<div class="chips">${here}</div>` : '') + (away ? `<h2>${t('prevElse')}</h2><div class="chips">${away}</div>` : '')
+    + (cats.length ? `<h2>${t('load')}</h2><div class="chips">${cats.map(k => btn('cat', esc(k === 'Other' ? t('otherLoad') : k), n.cat === k ? 'on' : '', k)).join('')}</div>` : '')
+    + (n.cat === 'Other' ? `<label for="txt">${t('whatLoad')}</label><input id="txt" data-f="txt" value="${esc(n.txt || '')}" autocomplete="off">` : '')
+    + (mine.length ? `<h2>${t('recorded')} (${mine.length})</h2><div class="chips">${mine.map(r => btn('edit', `<span class="num">${esc(r.n)}</span>${label(r) ? `<small>${esc(label(r))}</small>` : ''}`, n.edit === r.key ? 'on' : '', r.key)).join('')}</div>` : '');
+}
+function countBody(n) {
+  const list = S.counts(items, n.k);
+  return `<div class="door"><b class="num">${S.total(items, n.k)}</b><span>${t('total')}</span></div>` + (list.length ? `<div class="chips">${list.map(r => btn('edit', `<span class="num">${r.q}</span>${siteName(r.site) ? `<small><bdi>${esc(siteName(r.site))}</bdi></small>` : ''}`, n.edit === r.key ? 'on' : '', r.key)).join('')}</div>` : '');
+}
+
+/* ---- Screens ---- */
+const VIEWS = {
+  start() {
+    start = start || suggestShift();
+    const target = start, exists = target === id || reportIds().includes(target);
+    return `<header><h1>${t('title')}<small>Kroger GLRDC</small></h1>${btn('lang', cfg.lang === 'ar' ? 'English' : 'العربية')}</header>${cfg.api ? '' : `<div class="note">${t(hosted ? 'trial' : 'local')}</div>`}
+    <div class="body"><label for="name">${t('name')}</label><input id="name" data-f="name" value="${esc(cfg.name)}" autocomplete="name">
+    <label>${t('shift')}</label><div class="seg">${['D', 'N'].map(k => btn('shift', t(k === 'D' ? 'day' : 'night'), start.endsWith(k) ? 'on' : '', k)).join('')}</div>
+    <div class="row" style="border:0;margin-bottom:8px">${btn('day', cfg.lang === 'ar' ? '→' : '←', '', -1).replace('<button', `<button aria-label="${t('prevDay')}"`)}<b class="num" id="day" style="font-size:20px">${target.slice(5, 7)}-${target.slice(8, 10)}-${target.slice(2, 4)}</b>${btn('day', cfg.lang === 'ar' ? '←' : '→', '', 1).replace('<button', `<button aria-label="${t('nextDay')}"`)}</div>
+    ${btn('begin', exists ? t('resume') : t('start'), 'go wide big')}
+    <div class="two" style="margin-top:12px">${btn('history', t('old'))}${btn('settings', t('settings'))}</div></div>`;
+  },
+  home() {
+    const left = unconfirmed();
+    return head(t('title'), `${cfg.name} · ${idText(id)}`) + quick() + (id < shiftNow() || S.val(items, 'meta:finished') ? `<div class="note">${t(S.val(items, 'meta:finished') ? 'finBanner' : 'shiftOver')}<br>${btn('toStart', t('newShift'))}</div>` : '')
+    + `<div class="body"><h2>${t('pick')}</h2><ol class="stops">${S.SITES.map(s => {
+      const got = s.steps ? s.steps.filter(d => doorRec(d)).length : S.entries(items).filter(r => r.site === s.id).length;
+      const old = left.filter(r => r.site === s.id || (s.id === '400' && r.site === 'yard')).length, yard = s.id === '400' ? S.entries(items).filter(r => r.site === 'yard').length : 0;
+      const sub = [s.steps ? `${got}/${s.steps.filter(d => !S.LISTS.includes(d)).length} ${t('door')}` : got ? `${got} ${t('trailers')}` : '', yard ? `${yard} Yard` : '', old ? `${old} ${t('prevLeft')}` : ''].filter(Boolean).join(' · ');
+      return `<li class="${done(s.id) ? 'done' : ''}">${btn('site', `<span class="dot">${done(s.id) ? '✓' : ''}</span><span><strong><bdi>${s.name}</bdi></strong><small>${sub}</small></span><span class="tag">${done(s.id) ? t('doneTag') : ''}</span>`, '', s.id)}</li>`;
+    }).join('')}</ol><div class="two" style="margin-top:14px">${btn('preview', t('preview'))}${btn('review', t('review'), 'go')}</div>
+    <div class="two" style="margin-top:8px;grid-template-columns:repeat(3,1fr)">${btn('reset', t('reset'), 'quiet')}${btn('history', t('old'), 'quiet')}${btn('settings', t('settings'), 'quiet')}</div></div>`;
+  },
+  salvage() {
+    return head('Salvage') + quick() + `<div class="body two" style="align-content:start">${btn('salvDoors', t('doors') + (done('salvage.d') ? ' ✓' : ''), 'primary big')}${btn('salvEmpty', t('emptyBtn') + (done('salvage.e') ? ' ✓' : ''), 'go big')}</div>`;
+  },
+  step(n) {
+    const site = siteOf(n.site), d = site.steps[n.i];
+    const strip = `<div class="strip">${site.steps.map((x, i) => btn('jump', x === 'yard' ? 'Yard' : x === 'recv' ? 'RTI' : x, (i === n.i ? 'on ' : '') + ((S.LISTS.includes(x) ? S.entries(items).some(r => r.site === x) : doorRec(x)) ? 'has' : ''), i)).join('')}</div>`;
+    if (n.list) return head(d === 'yard' ? 'Yard Trailer' : 'RTI', `${site.name} · ${coEntries(d, d).length} ${t('recorded')}`) + quick() + strip + `<div class="body">${loadBody(n)}</div>` + pad(t('trailer'), n.edit ? t('save') : t('add'), n.edit ? editActs() : selAct() + btn('nextStep', t('next'), 'go'));
+    const who = d === 33 ? `<h2>${t('who33')}</h2><div class="seg">${['Kroger', 'RTI', 'Other'].map(k => btn('type', k === 'Other' ? t('other') : k, n.type === k ? 'on' : '', k)).join('')}</div>${n.type === 'Other' ? `<label for="txt">${t('coName')}</label><input id="txt" data-f="txt" value="${esc(n.txt || '')}" autocomplete="off">` : ''}` : '';
+    return head(site.name, `${n.i + 1} / ${site.steps.length}`) + quick() + strip + `<div class="body"><div class="door"><b class="num">${d}</b><span>${esc(S.doorOwner(d))}</span>${doorRec(d) && doorRec(d).empty ? `<p class="mute">${t('noTrailer')}</p>` : ''}</div>${who}</div>`
+      + pad(t('trailer'), n.draft ? t('next') : t('skip'), btn('noTrailer', t('noTrailer')) + (doorRec(d) ? btn('clearDoor', t('del'), 'danger') : ''), 'go');
+  },
+  site(n) {
+    const left = unconfirmed();
+    return head(siteName(n.site)) + quick() + `<div class="body"><div class="list">${S.COMPANIES.map(c => {
+      const got = coEntries(c.id, n.site).length, old = left.filter(r => r.co === c.id && r.site === n.site).length;
+      return btn('co', `<span>${esc(c.name)}</span><small>${got ? `${got} ${t('recorded')}` : ''}${got && old ? '<br>' : ''}${old ? `<span class="hot">${old} ${t('prevLeft')}</span>` : ''}</small>`, '', c.id);
+    }).join('')}</div><p style="margin-top:14px">${btn('siteDone', t('areaDone'), 'go wide')}</p></div>`;
+  },
+  load(n) {
+    return head(S.company(n.co).name, `${siteName(n.site)} · ${coEntries(n.co, n.site).length} ${t('recorded')}`) + quick() + `<div class="body">${loadBody(n)}</div>` + pad(t('trailer'), n.edit ? t('save') : t('add'), n.edit ? editActs() : selAct() + btn('finishLoad', t('finish'), 'go'));
+  },
+  empties(n) {
+    return head(t('empty'), siteName(n.site)) + (n.flow ? quick() : '') + `<div class="body"><div class="list">${S.COMPANIES.filter(c => !c.noEmpty).map(c => btn('countCo', `<span>${esc(c.name)}</span><small class="num" style="font-size:19px">${S.total(items, c.id) || ''}</small>`, '', c.id)).join('')}</div><p style="margin-top:14px">${btn('emptyDone', t('finish'), 'go wide')}</p></div>`;
+  },
+  count(n) {
+    const [g, sub] = n.k.split('.');
+    const title = g === 'out' ? 'Out Carrier' : sub ? (g === 'kempty' ? 'Kroger Empty' : 'Kroger Salvage') : S.company(n.k).name + ' – Empty';
+    return head(title, siteName(n.site)) + `<div class="body">${sub ? `<div class="seg">${[['multi', 'Multi'], ['dry', 'Dry Van']].map(([k, x]) => btn('kind', `${x} (${S.total(items, g + '.' + k)})`, sub === k ? 'on' : '', g + '.' + k)).join('')}</div>` : ''}${countBody(n)}</div>` + pad(t('howMany'), n.edit ? t('save') : t('add'), n.edit ? editActs() : btn('finishCount', t('finish'), 'go'));
+  },
+  more() {
+    const xs = S.extras(items);
+    return head(t('more')) + `<div class="body"><div class="list">${btn('reserve', `<span>${t('reserve')}</span><small>${S.loadNumbers(items, 'reserve', '').length || ''}</small>`)}${btn('extra', t('note'), '', 'note')}${btn('extra', t('other'), '', 'other')}${btn('power', `<span>${t('power')}</span><small>${esc((S.val(items, 'meta:power') || '').slice(0, 24))}</small>`)}</div>
+    ${xs.length ? `<h2>${t('recorded')} (${xs.length})</h2><div class="list">${xs.map(r => btn('editExtra', `<span>${esc([r.title, r.n].filter(Boolean).join(' ') || t('note'))}</span><small>${esc((r.txt || '').slice(0, 40))}</small>`, '', r.key)).join('')}</div>` : ''}</div>`;
+  },
+  extra(n) {
+    return head(t(n.kind)) + `<div class="body">${n.kind === 'other' ? `<label for="title">${t('otherTitle')}</label><input id="title" data-f="title" value="${esc(n.title || '')}" autocomplete="off">` : ''}
+    <label for="num">${t('numOpt')}</label><input id="num" data-f="draft" class="num" inputmode="numeric" pattern="[0-9]*" value="${esc(n.draft || '')}" autocomplete="off">
+    <label for="txt">${t('noteText')}</label><textarea id="txt" data-f="txt">${esc(n.txt || '')}</textarea>
+    <div class="acts" style="margin-top:14px">${n.edit ? btn('delExtra', t('del'), 'danger') : ''}${btn('saveExtra', t('save'), 'go')}</div></div>`;
+  },
+  power(n) { return head(t('power')) + `<div class="body"><label for="txt">${t('noteText')}</label><textarea id="txt" data-f="txt">${esc(n.txt || '')}</textarea><p style="margin-top:14px">${btn('savePower', t('save'), 'go wide')}</p></div>`; },
+  review() {
+    const miss = S.SITES.filter(s => !done(s.id)), left = unconfirmed();
+    return head(t('review')) + `<div class="body">${cfg.api && !cfg.emails.length ? `<p style="margin-bottom:16px">${btn('settings', t('noAddr'), 'primary wide')}</p>` : ''}${miss.length ? `<h2>${t('missing')}</h2><div class="chips">${miss.map(s => btn('site', `<bdi>${s.name}</bdi>`, '', s.id)).join('')}</div>` : ''}
+    ${left.length ? `<h2>${t('unconf')} (${left.length})</h2><p class="mute">${t('unconfHelp')}</p>${left.map(r => `<div class="row"><b class="num">${esc(r.n)}</b><span class="mute">${esc([S.company(r.co).name, label(r), siteName(r.site)].filter(Boolean).join(' – '))}</span></div>`).join('')}` : ''}
+    ${!miss.length && !left.length ? `<h2>${t('allGood')}</h2>` : ''}<p style="margin-top:18px">${btn('finishNow', t(cfg.api && cfg.auto && cfg.emails.length ? 'finishNow' : 'finishOnly'), 'go wide big')}</p></div>`;
+  },
+  report(n) {
+    const rep = n.id === id ? { id, items } : viewing;
+    if (!rep) return head(idText(n.id)) + '<div class="body">…</div>';
+    const canShare = !hosted && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] });
+    return head(idText(n.id)) + `<div class="body" style="flex:none"><div class="two">${cfg.api ? btn('email', t('email'), 'go') : ''}${hosted ? '' : btn('print', t('print'), 'primary')}${btn('pdf', t('pdf'))}${canShare ? btn('share', t('share')) : ''}${btn('zoom', t('zoom'))}${n.fin ? btn('toStart', t('newShift')) : ''}</div></div>
+    <div class="sheets${zoom ? ' zoom' : ''}">${S.toSVG(rep)}</div>`;
+  },
+  reset(n) {
+    const names = { all: t('resetAll'), wipe: t('resetWipe') }, name = x => names[x] || siteName(x);
+    if (n.ask) return head(t('reset')) + `<div class="body"><h2>${t('resetSure')}</h2><p style="font-size:24px;font-weight:750;margin:6px 0 10px"><bdi>${esc(name(n.ask))}</bdi></p><p class="mute">${t(n.ask === 'wipe' ? 'resetWarn' : 'resetKeep')}</p><div class="acts" style="margin-top:20px">${btn('back', t('cancel'))}${btn('resetYes', t('resetYes'), 'danger')}</div></div>`;
+    return head(t('reset'), idText(id)) + `<div class="body"><h2>${t('resetPick')}</h2><div class="list">${S.SITES.map(s => btn('askReset', `<bdi>${s.name}</bdi>`, '', s.id)).join('')}${btn('askReset', t('resetAll'), 'danger', 'all')}${cfg.api ? '' : btn('askReset', t('resetWipe'), 'danger', 'wipe')}</div></div>`;
+  },
+  history() {
+    const list = history || reportIds().map(i => { const x = store.get('r.' + i, {}); return { id: i, finished: !!S.val(x, 'meta:finished'), names: S.live(x).filter(r => r.key.startsWith('name:')).map(r => r.v) }; });
+    return head(t('old')) + `<div class="body"><div class="list">${list.map(r => btn('open', `<span>${idText(r.id)}</span><small>${esc(r.names.join(', '))}<br>${t(r.finished ? 'finished' : 'unfinished')}</small>`, '', r.id)).join('') || t('none')}</div></div>`;
+  },
+  settings(n) {
+    return head(t('settings')) + `<div class="body"><div class="seg">${btn('lang', 'العربية', cfg.lang === 'ar' ? 'on' : '', 'ar')}${btn('lang', 'English', cfg.lang === 'en' ? 'on' : '', 'en')}</div>
+    ${cfg.api ? `<label for="emails">${t('emails')}</label><textarea id="emails" data-f="emails" class="num" inputmode="email" autocapitalize="off" spellcheck="false">${esc(n.emails ?? cfg.emails.join('\n'))}</textarea>
+    <label class="check"><input type="checkbox" id="auto" data-f="auto"${(n.auto ?? cfg.auto) ? ' checked' : ''}>${t('auto')}</label><p style="margin-top:14px">${btn('saveSettings', t('save'), 'go wide')}</p>` + `<h2 style="font-size:18px;margin:26px 0 6px">${t('staff')}</h2><p class="mute num" style="overflow-wrap:anywhere">${esc(staffLink())}</p><p style="margin-top:10px">${btn('copyLink', t('copy'), 'wide')}</p><p style="margin-top:8px">${btn('disconnect', t('disconnect'), 'danger quiet wide')}</p>`
+    : hosted ? `<p style="margin-top:16px" class="mute">${t('trial')}</p>` : `<label for="gurl">${t('gurl')}</label><input id="gurl" data-f="gurl" class="num" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(n.gurl || '')}"><p style="margin-top:14px">${btn('connect', t('connect'), 'go wide')}</p>`}</div>`;
+  },
+};
+function render(top) {
+  document.documentElement.lang = cfg.lang; document.documentElement.dir = cfg.lang === 'ar' ? 'rtl' : 'ltr';
+  if (needPin) { app.innerHTML = `<header><h1>${t('title')}</h1></header><form class="body" id="pinform"><label for="pin">${t('pin')}</label><input id="pin" type="password" autocomplete="current-password"><p style="margin-top:14px"><button class="go wide">${t('enter')}</button></p><p style="margin-top:8px"><button type="button" data-a="disconnect" class="quiet wide">${t('cancel')}</button></p></form>`; return; }
+  if (!id && !['start', 'history', 'settings', 'report'].includes(nav().v)) stack = [{ v: 'start' }];
+  if (!VIEWS[nav().v]) stack = [{ v: id ? 'home' : 'start' }];
+  app.innerHTML = VIEWS[nav().v](nav());
+  if (top) { window.scrollTo(0, 0); app.querySelector('.strip .on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+}
+// A change arriving from another phone must not disturb someone typing text.
+const softRender = () => { if (!app.contains(document.activeElement) || !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) render(); };
+
+/* ---- Actions ---- */
+const stepNav = (site, i) => { // a door opens with what is already recorded on it
+  const d = siteOf(site).steps[i], n = { v: 'step', site, i };
+  if (S.LISTS.includes(d)) return { ...n, co: d, cat: S.company(d).cats[0], list: d };
+  const r = doorRec(d);
+  if (r) { n.draft = r.empty ? '' : r.n; if (r.type) { n.type = ['Kroger', 'RTI'].includes(r.type) ? r.type : 'Other'; if (n.type === 'Other') n.txt = r.type; } }
+  return n;
+};
+const loadSite = n => n.list || n.site;
+function advance() {
+  const n = nav(), steps = siteOf(n.site).steps;
+  if (n.i + 1 < steps.length) return swap(stepNav(n.site, n.i + 1));
+  if (n.site === 'salvage') {
+    put('done:salvage.d', { v: true });
+    if (done('salvage.e')) return finishSite('salvage');
+    return swap({ v: 'empties', site: 'salvage', flow: true });
+  }
+  finishSite(n.site);
+}
+function finishSite(s) { put('done:' + s, { v: true }); goHome(); toast(`${siteName(s)} ✓`); }
+function checkDup(n, except) { // true = stop and warn; a second press goes through
+  const at = whereIs(n, except);
+  if (at && dupOk !== at) { dupOk = at; render(); return true; }
+  dupOk = ''; return false;
+}
+function saveLoad() { // returns false when something is still missing
+  const n = nav(), num = n.draft;
+  if (!num) { toast(t('trailer')); return false; }
+  if (n.cat === 'Other' && !(n.txt || '').trim()) { toast(t('needLoad')); return false; }
+  if (checkDup(num, n.edit)) return false;
+  const rec = { co: n.co, cat: n.cat, n: num, site: loadSite(n) };
+  if (n.cat === 'Other') rec.txt = n.txt.trim();
+  put(n.edit || 'e:' + uid(), rec);
+  toast(`${num} – ${t(n.edit ? 'saved' : 'added')}`, 1300);
+  n.draft = ''; n.edit = null; saveNav(); render();
+  return true;
+}
+function saveCount() {
+  const n = nav();
+  if (!n.draft) { toast(t('howMany')); return false; }
+  const q = Number(n.draft);
+  if (q === 0 && n.edit) remove(n.edit);
+  else put(n.edit || 'c:' + uid(), { k: n.k, q, site: n.edit ? items[n.edit].site : n.site || '' });
+  toast(`${q} – ${t(n.edit ? 'saved' : 'added')}`, 1300);
+  n.draft = ''; n.edit = null; saveNav(); render();
+  return true;
+}
+const hereSite = () => { for (let i = stack.length - 1; i >= 0; i--) if (stack[i].site) return stack[i].site; return ''; };
+async function pdfFile() { const n = nav(), rep = n.id === id ? { id, items } : viewing; return new File([await S.toPDF(rep)], `yard-report-${rep.id}.pdf`, { type: 'application/pdf' }); }
+
+const ACT = {
+  noop() {},
+  back() { pop(); },
+  home() { id ? goHome() : (stack = [{ v: 'start' }], render(true)); },
+  lang(x) { cfg.lang = x || (cfg.lang === 'ar' ? 'en' : 'ar'); saveCfg(); render(); },
+  shift(x) { start = start.slice(0, 10) + (x === 'D' ? '-1D' : '-2N'); render(); },
+  day(x) { start = moveDay(start, +x); render(); },
+  toStart() { start = null; stack = [{ v: 'start' }]; saveNav(); render(true); },
+  begin() {
+    cfg.name = cfg.name.trim(); saveCfg();
+    if (!cfg.name) { toast(t('needName')); document.getElementById('name').focus(); return; }
+    const target = start, same = target === id;
+    id = target; store.set('cur', id); items = store.get('r.' + id, {}); prev = localPrev(); start = null;
+    if (S.val(items, 'name:' + cfg.dev) !== cfg.name) put('name:' + cfg.dev, { v: cfg.name });
+    if (!S.val(items, 'meta:start')) put('meta:start', { v: Date.now() });
+    const last = same && store.get('last', null);
+    stack = last && last.length ? last : [{ v: 'home' }];
+    saveNav(); render(true); sync();
+  },
+  history() { history = null; push({ v: 'history' }); if (cfg.api) api('reports').then(r => { history = r.reports; if (nav().v === 'history') render(); }).catch(() => {}); },
+  settings() { push({ v: 'settings' }); },
+  connect() { const x = apiId((nav().gurl || '').trim()); if (!x) return toast(t('badLink')); Object.assign(cfg, { api: x, pin: '' }); saveCfg(); needPin = true; render(true); },
+  disconnect() { Object.assign(cfg, { api: '', pin: '', emails: [], outbox: [] }); saveCfg(); location.hash = ''; needPin = false; online = true; render(true); },
+  async copyLink() { try { await navigator.clipboard.writeText(staffLink()); toast(t('copied')); } catch { toast(t('noFile')); } },
+  reset() { push({ v: 'reset' }); },
+  askReset(x) { push({ v: 'reset', ask: x }); },
+  resetYes() {
+    const x = nav().ask;
+    if (x === 'wipe') { // only without a server, where the reports are this device's own
+      for (const i of reportIds()) localStorage.removeItem('yard.r.' + i);
+      for (const k of ['cur', 'nav', 'last']) localStorage.removeItem('yard.' + k);
+      id = null; items = {}; prev = null; ACT.toStart(); return toast(t('resetDone'));
+    }
+    const s = siteOf(x), places = s && [x, ...(x === '400' ? S.LISTS : [])];
+    for (const r of S.live(items)) {
+      const [kind, rest] = [r.key.split(':')[0], r.key.slice(r.key.indexOf(':') + 1)];
+      const hit = !s ? kind !== 'name' && r.key !== 'meta:start'
+        : kind === 'door' ? (s.steps || []).some(d => String(d) === rest) : kind === 'done' ? rest.split('.')[0] === x : (kind === 'e' || kind === 'c') && places.includes(r.site);
+      if (hit) remove(r.key);
+    }
+    goHome(); toast(t('resetDone'));
+  },
+  site(x) {
+    const s = siteOf(x);
+    push(x === 'salvage' ? { v: 'salvage', site: x } : s.steps ? stepNav(x, firstOpen(s)) : { v: 'site', site: x });
+  },
+  salvDoors() { push(stepNav('salvage', firstOpen(siteOf('salvage')))); },
+  salvEmpty() { push({ v: 'empties', site: 'salvage', flow: true }); },
+  jump(x) { swap(stepNav(nav().site, +x)); },
+  key(x) { // only the number changes; the page is not redrawn
+    const n = nav(), max = n.v === 'count' ? 4 : 12, was = !!n.draft;
+    n.draft = x === 'back' ? (n.draft || '').slice(0, -1) : ((n.draft || '') + x).slice(0, max);
+    saveNav();
+    if (dupOk || was !== !!n.draft) { dupOk = ''; render(); } else document.getElementById('show').textContent = n.draft;
+  },
+  enter() {
+    const n = nav();
+    if (n.v === 'count') { const many = n.k.includes('.'), edit = n.edit; if (saveCount() && !many && !edit) pop(); return; }
+    if (n.v === 'load' || n.list) return saveLoad();
+    const d = siteOf(n.site).steps[n.i];
+    if (!n.draft) return advance();
+    if (d === 33 && (!n.type || (n.type === 'Other' && !(n.txt || '').trim()))) return toast(t(n.type ? 'coName' : 'need33'));
+    if (checkDup(n.draft, 'door:' + d)) return;
+    const type = d === 33 ? (n.type === 'Other' ? n.txt.trim() : n.type) : undefined, r = doorRec(d);
+    if (!r || r.n !== n.draft || r.type !== type) put('door:' + d, type ? { n: n.draft, type } : { n: n.draft });
+    advance();
+  },
+  type(x) { nav().type = x; saveNav(); render(); if (x === 'Other') document.getElementById('txt').focus(); },
+  noTrailer() { put('door:' + siteOf(nav().site).steps[nav().i], { empty: true }); advance(); },
+  clearDoor() { const n = nav(); remove('door:' + siteOf(n.site).steps[n.i]); swap(stepNav(n.site, n.i)); },
+  nextStep() { if ((nav().sel || []).length) ACT.addSel(); if (nav().draft && !saveLoad()) return; advance(); },
+  co(x) { push({ v: 'load', site: nav().site, co: x, cat: S.company(x).cats[0] }); },
+  cat(x) { const n = nav(); n.cat = x; saveNav(); render(); if (x === 'Other') document.getElementById('txt').focus(); },
+  sel(x) { const n = nav(); n.sel = (n.sel || []).includes(x) ? n.sel.filter(k => k !== x) : [...(n.sel || []), x]; saveNav(); render(); },
+  allBad() { const n = nav(); n.sel = [...new Set([...(n.sel || []), ...offered('yard').filter(r => r.cat === 'Bad Plastic pallets' && !hereNow(r.n)).map(r => r.key)])]; saveNav(); render(); },
+  addSel() {
+    const n = nav(), pick = offered(n.co).filter(r => (n.sel || []).includes(r.key) && !hereNow(r.n));
+    for (const r of pick) { const rec = { co: r.co, cat: r.cat, n: r.n, site: loadSite(n) }; if (r.txt) rec.txt = r.txt; put('e:' + uid(), rec); }
+    n.sel = []; saveNav(); render(); toast(`${pick.length} – ${t('added')}`);
+  },
+  edit(x) { const n = nav(), r = items[x]; n.edit = x; dupOk = ''; if (n.v === 'count') n.draft = String(r.q); else Object.assign(n, { draft: r.n, cat: r.cat, txt: r.txt || '' }); saveNav(); render(); },
+  del() { const n = nav(); remove(n.edit); ACT.cancelEdit(); toast(t('deleted')); },
+  cancelEdit() { const n = nav(); n.edit = null; n.draft = ''; dupOk = ''; saveNav(); render(); },
+  finishLoad() { const n = nav(); if ((n.sel || []).length) ACT.addSel(); if (n.draft && !saveLoad()) return; pop(); },
+  siteDone() { finishSite(nav().site); },
+  countCo(x) { push({ v: 'count', k: x, site: nav().site }); },
+  finishCount() { if (nav().draft && !saveCount()) return; pop(); },
+  emptyDone() {
+    const n = nav();
+    if (!n.flow) return pop();
+    put('done:salvage.e', { v: true });
+    if (done('salvage.d')) finishSite('salvage'); else { stack = [{ v: 'home' }, { v: 'salvage', site: 'salvage' }]; saveNav(); render(true); }
+  },
+  quick(x) {
+    const site = hereSite();
+    push(x === 'more' ? { v: 'more', site } : x === 'empty' ? { v: 'empties', site } : { v: 'count', k: x === 'out' ? 'out' : x + '.multi', site });
+  },
+  kind(x) { const n = nav(); n.k = x; n.edit = null; saveNav(); render(); },
+  reserve() { push({ v: 'load', site: 'reserve', co: 'reserve', cat: '' }); },
+  extra(x) { push({ v: 'extra', kind: x }); },
+  editExtra(x) { const r = items[x]; push({ v: 'extra', kind: r.title ? 'other' : 'note', edit: x, title: r.title, draft: r.n, txt: r.txt }); },
+  saveExtra() {
+    const n = nav(), rec = { title: (n.title || '').trim(), n: n.draft || '', txt: (n.txt || '').trim() };
+    if (!rec.txt && !(n.kind === 'other' && rec.title)) return toast(t('fillOne'));
+    put(n.edit || 'x:' + uid(), rec); pop(); toast(t('saved'));
+  },
+  delExtra() { remove(nav().edit); pop(); toast(t('deleted')); },
+  power() { push({ v: 'power', txt: S.val(items, 'meta:power') || '' }); },
+  savePower() { put('meta:power', { v: (nav().txt || '').trim() }); pop(); toast(t('saved')); },
+  preview() { zoom = false; push({ v: 'report', id }); },
+  review() { push({ v: 'review' }); },
+  finishNow() {
+    put('meta:finished', { v: Date.now() });
+    stack = [{ v: 'home' }, { v: 'report', id, fin: true }]; zoom = false; saveNav(); render(true);
+    if (cfg.api && cfg.auto && cfg.emails.length) sendMail(id); else toast(t('saved'));
+  },
+  async open(x) {
+    zoom = false; viewing = x === id ? null : { id: x, items: store.get('r.' + x, null) };
+    if (viewing && (cfg.api || !viewing.items)) { const local = viewing.items; viewing = null; push({ v: 'report', id: x });
+      try { viewing = await api('report', { id: x }); } catch { if (local) viewing = { id: x, items: local }; else return toast(t('loadFail')); }
+      if (nav().v === 'report' && nav().id === x) render(); return; }
+    push({ v: 'report', id: x });
+  },
+  email() { sendMail(nav().id); },
+  print() { window.print(); },
+  zoom() { zoom = !zoom; render(); },
+  async pdf() {
+    try {
+      const f = await pdfFile();
+      if (hosted) { const d = await window.claude.use('downloads'); if (!d) return toast(t('noFile')); await d.save({ filename: f.name, data: f }); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    } catch (e) { if (e.code !== 'declined') toast(t('noFile')); }
+  },
+  async share() { try { await navigator.share({ files: [await pdfFile()], title: 'Yard Report' }); } catch (e) { if (e.name !== 'AbortError') toast(t('noFile')); } },
+  async saveSettings() {
+    const n = nav(), emails = (n.emails ?? cfg.emails.join('\n')).split(/[\s,;]+/).filter(Boolean);
+    if (emails.some(e => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))) return toast(t('badMail'));
+    try { const r = await api('settings', { emails, auto: n.auto ?? cfg.auto }); Object.assign(cfg, { emails: r.emails, auto: r.auto }); saveCfg(); pop(); toast(t('saved')); }
+    catch (e) { if (e.status === 401) { needPin = true; render(); } else toast(t(e.status === 400 ? 'badMail' : 'needNet')); }
+  },
+};
+const firstOpen = s => { const i = s.steps.findIndex(d => !S.LISTS.includes(d) && !doorRec(d)); return done(s.id) || i < 0 ? 0 : i; };
+
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  ACT[b.dataset.a](b.dataset.x);
+  if (id && !['start', 'report', 'history', 'settings'].includes(nav().v)) store.set('last', stack);
+});
+app.addEventListener('input', e => {
+  const f = e.target.dataset.f; if (!f) return;
+  if (f === 'name') { cfg.name = e.target.value.slice(0, 40); return saveCfg(); }
+  if (f === 'draft') e.target.value = e.target.value.replace(/\D/g, '').slice(0, 12);
+  nav()[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value.slice(0, 500); saveNav();
+});
+app.addEventListener('submit', async e => {
+  e.preventDefault(); cfg.pin = document.getElementById('pin').value;
+  toast(t('checking'), 40000);
+  try { await api('reports'); toast('✓'); needPin = false; saveCfg(); render(true); sync(); }
+  catch (err) { toast(err.status === 500 ? err.message : t(err.status === 401 ? 'pinBad' : err.status === 429 ? 'pinLock' : 'noReach'), 6000); }
+});
+document.addEventListener('keydown', e => { // a real keyboard works too
+  if (/INPUT|TEXTAREA/.test(e.target.tagName) || !document.getElementById('show')) return;
+  if (/^\d$/.test(e.key)) ACT.key(e.key); else if (e.key === 'Backspace') ACT.key('back'); else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') ACT.enter(); else return;
+  e.preventDefault();
+});
+addEventListener('online', sync);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+let touched = Date.now();
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (Date.now() - touched > 600000) sync(); touched = Date.now(); }, true);
+setInterval(() => { if (!document.hidden && Date.now() - touched < 600000) sync(); }, 30000); // a phone left open does not keep asking
+
+async function boot() {
+  if (!cfg.api && !hosted) { cfg.api = apiId(new URLSearchParams(location.hash.slice(1)).get('s') || ''); saveCfg(); } // the link given to the employees
+  if (id) prev = localPrev();
+  render(true);
+  if (hosted) return;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (!cfg.api) return;
+  if (!cfg.pin) needPin = true;
+  softRender(); sync();
+}
+boot();
+}
