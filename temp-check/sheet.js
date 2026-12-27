@@ -5,8 +5,12 @@
 
   /* Trailer types and fuel numbers as first installed. Changes made in Settings are kept in the shift's
      records (meta:setup) and the next shift takes them over. Temperatures in °F, fuel use in liters per hour. */
+  // The same program runs two lists: inbound (this folder) and outbound (folder outbound, <html data-app="outbound">).
+  const OUT = document.documentElement.dataset.app === 'outbound';
   const DEFAULT = {
-    types: ['Marten', 'Kroger Meat Only', 'Kroger Valley', 'Kroger Multi'],
+    // Outbound types bring their set temperatures, one for each reading; null is a zone that is off. None: a dry trailer
+    types: OUT ? [{ name: 'Dry Van – Dry Food', sets: [] }, { name: 'Multi – Freezer', sets: [-15] }, { name: 'Multi – Perishable', sets: [34, 34] }, { name: 'Valley', sets: [-15, null, 34] }]
+      : ['Marten', 'Kroger Meat Only', 'Kroger Valley', 'Kroger Multi'],
     fuel: { tank: 190, warm: 1, cold: 2.5, low: 20 }, // tank in liters (about 50 gallons); low = percent that asks for fuel
   };
   const WARM = 34, COLD = -15; // the set temperatures the two fuel rates belong to
@@ -14,6 +18,7 @@
 
   /* ---- Data. A shift is a flat map: key -> {t: last change, ...}. Deleted records stay with del:true,
      so two phones, or a phone that was offline, can be merged record by record. ----
+     outbound: po holds the route number, and a dry trailer has no sets, reads or fuel
      tr:<id>          {type, num, zones, sets[], po, fuel:{pct, at}, gone:{at, r}}   a trailer that is followed; moves on to the next shift
      rd:<check>:<id>  {type, num, zones, sets[], po, reads[], fuel, est, at}         what one check found, as printed
      rj:<id>          {type, num, r}                                                 a rejected trailer
@@ -34,10 +39,11 @@
 
   /* ---- Fuel: a straight line between the two known rates, and flat beyond them. The coldest zone decides. ---- */
   function burn(sets, f) {
-    const s = Math.min(...sets.map(Number)), x = Math.min(1, Math.max(0, (WARM - s) / (WARM - COLD)));
+    const on = sets.filter(v => v != null).map(Number), s = on.length ? Math.min(...on) : WARM, x = Math.min(1, Math.max(0, (WARM - s) / (WARM - COLD)));
     return f.warm + (f.cold - f.warm) * x;
   }
-  function fuelNow(tr, f, now = Date.now()) { // percent
+  function fuelNow(tr, f, now = Date.now()) { // percent, or null for a trailer without fuel
+    if (!tr.fuel) return null;
     const hours = Math.max(0, now - tr.fuel.at) / 36e5;
     return Math.max(0, tr.fuel.pct - hours * burn(tr.sets, f) / f.tank * 100);
   }
@@ -48,7 +54,11 @@
 
   /* ---- Layout, in points on US Letter ---- */
   const W = 612, H = 792, X = 36, XR = W - 36, INK = '#0b2560', LINE = '#444', GRAY = '#dedede', FOOT = 128; // FOOT: room for the signatures
-  const COLS = [['#', 22], ['Trailer type', 122], ['Trailer #', 78], ['PO #', 96], ['Set temp', 76], ['Reading', 76], ['Fuel', 70]];
+  const COLS = [['#', 22], ['Trailer type', 122], ['Trailer #', 78], [OUT ? 'Route #' : 'PO #', 96], ['Set temp', 76], ['Reading', 76], ['Fuel', 70]];
+  const deg = v => v == null || v === 'OFF' ? 'OFF' : `${v}°F`;
+  const same = sets => OUT && sets.length > 1 && sets.every(v => v === sets[0]); // one set temperature, read more than once
+  const mark = (sets, i) => sets.length < 2 ? '' : same(sets) ? `${i + 1}` : `Z${i + 1}`;
+  const TITLE = OUT ? 'Temp Check Report – Outbound' : 'Temp Check Report';
   let ctx;
   function width(s, size, bold) {
     ctx = ctx || document.createElement('canvas').getContext('2d');
@@ -74,7 +84,7 @@
     const names = done && !done.del && done.name ? done.name : [...new Set(list(items, 'name:').map(n => n.v))].join(', ');
     function newPage() {
       pages.push(page = []); y = 50;
-      text(pages.length > 1 ? 'Temp Check Report – continued' : 'Temp Check Report', W / 2, y, 18, 0, { a: 'm', b: 1 });
+      text(pages.length > 1 ? TITLE + ' (continued)' : TITLE, W / 2, y, 18, 0, { a: 'm', b: 1 });
       y += 30; field('Employee:', names, X, 270);
       field('Date:', `${when.getMonth() + 1}/${when.getDate()}/${when.getFullYear()}`, X + 290, 130);
       field('Shift:', id.endsWith('N') ? 'Night' : 'Day', X + 430, 110);
@@ -102,12 +112,12 @@
       });
       bars(cols, y, y + h); y += h; line(X, y, end(cols), y);
     }
-    const temps = (list, zones) => list.map((v, i) => `${zones > 1 ? `Z${i + 1}:  ` : ''}${v}°F`);
+    const temps = (l, sets) => l.length ? l.map((v, i) => `${mark(sets, i) ? mark(sets, i) + ':  ' : ''}${deg(v)}`) : '–';
 
     newPage(); headRow(COLS);
-    rows.forEach((d, i) => row(COLS, [i + 1, d.type, d.num, d.po || '–', temps(d.sets, d.zones), temps(d.reads, d.zones), `${d.est ? '~' : ''}${Math.round(d.fuel)}%${d.fuel < f.low ? '  LOW' : ''}`]));
+    rows.forEach((d, i) => row(COLS, [i + 1, d.type, d.num, d.po || '–', same(d.sets) ? deg(d.sets[0]) : temps(d.sets, d.sets), temps(d.reads, d.sets), d.fuel == null ? '–' : `${d.est ? '~' : ''}${Math.round(d.fuel)}%${d.fuel < f.low ? '  LOW' : ''}`]));
     if (!rows.length) { text('No trailers', W / 2, y + 16, 11, 0, { a: 'm' }); y += 24; }
-    const notes = [rows.some(d => d.est) && '~ fuel estimated from hourly use', rows.some(d => d.fuel < f.low) && 'LOW: trailer needs fuel'].filter(Boolean);
+    const notes = [rows.some(d => d.est) && '~ fuel estimated from hourly use', rows.some(d => d.fuel != null && d.fuel < f.low) && 'LOW: trailer needs fuel'].filter(Boolean);
     if (notes.length) { text(notes.join('  ·  '), X, y + 13, 8.5); y += 16; }
 
     const RC = [COLS[0], ['Trailer type', 200], ['Trailer #', 140]];
@@ -128,7 +138,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const r2 = n => Math.round(n * 100) / 100;
   function toSVG(report, rounds) {
-    return layout(report, rounds).map(ops => `<svg class="sheet" viewBox="12 12 ${W - 24} ${H - 24}" direction="ltr" font-family="Arial, Helvetica, sans-serif" role="img" aria-label="Temp Check Report"><rect width="${W}" height="${H}" fill="#fff"/>` + ops.map(o => {
+    return layout(report, rounds).map(ops => `<svg class="sheet" viewBox="12 12 ${W - 24} ${H - 24}" direction="ltr" font-family="Arial, Helvetica, sans-serif" role="img" aria-label="${TITLE}"><rect width="${W}" height="${H}" fill="#fff"/>` + ops.map(o => {
       if (o[0] === 'rect') return `<rect x="${r2(o[1])}" y="${r2(o[2])}" width="${r2(o[3])}" height="${r2(o[4])}" fill="${o[5]}"/>`;
       if (o[0] === 'line') return `<line x1="${r2(o[1])}" y1="${r2(o[2])}" x2="${r2(o[3])}" y2="${r2(o[4])}" stroke="${o[6]}" stroke-width="${o[5]}"/>`;
       const s = o[5];
@@ -174,5 +184,5 @@
     return new Blob(parts, { type: 'application/pdf' });
   }
 
-  root.Sheet = { DEFAULT, live, list, merge, val, setupOf, active, usedRound, burn, fuelNow, roundAt, roundName, layout, toSVG, toPDF, esc };
+  root.Sheet = { OUT, DEFAULT, deg, same, mark, live, list, merge, val, setupOf, active, usedRound, burn, fuelNow, roundAt, roundName, layout, toSVG, toPDF, esc };
 })(globalThis);

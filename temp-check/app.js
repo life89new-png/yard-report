@@ -22,6 +22,8 @@ const TEXT = {
   reset: ['مسح الإدخال والبدء من جديد', 'Clear entries and start over'], resetPick: ['شو بدك تمسح؟', 'What do you want to clear?'], resetRound: ['فحص', 'Check'], resetShift: ['كل إدخالات هذا الشفت', 'Everything in this shift'], resetAll: ['كل الشفتات والتقارير', 'All shifts and reports'],
   resetSure: ['سيتم المسح ولا يمكن التراجع:', 'This will be cleared and cannot be undone:'], resetYes: ['نعم، امسح', 'Yes, clear it'], resetDone: ['تم المسح', 'Cleared'],
   resetRoundHelp: ['القراءات و Rejected والتريلات التي أضيفت بهذا الفحص. باقي الفحوصات تبقى.', 'Its readings, its rejected trailers, and the trailers first added in it. The other checks stay.'], resetShiftHelp: ['كل التريلات والفحوصات و Rejected بهذا الشفت. الشفتات السابقة تبقى.', 'All trailers, checks and rejected trailers of this shift. Earlier shifts stay.'], resetAllHelp: ['كل شيء محفوظ على هذا الجهاز. اسمك وأنواع التريلات وحسبة الوقود تبقى.', 'Everything saved on this device. Your name, trailer types and fuel numbers stay.'],
+  other: [S.OUT ? 'فحص الحرارة العادي' : 'فحص حرارة Outbound', S.OUT ? 'Go to the regular temp check' : 'Go to outbound temp check'], stale: ['لازم تحديث كود Google حتى تتزامن بيانات Outbound. لحد ما يتحدث، البيانات محفوظة على هذا الجهاز.', 'The Google script needs the new code before outbound data can sync. Until then it is kept on this device.'],
+  noRead: ['الزون مطفي – بدون قراءة', 'Zone is off – no reading'], howReads: ['كم قراءة حرارة؟', 'How many temperature readings?'], dry: ['بدون حرارة ولا وقود', 'No temperature or fuel'], setOf: ['الحرارة المثبتة للقراءة', 'Set temp for reading'], offHelp: ['اتركها فاضية إذا الزون مطفي', 'Leave empty if the zone is off'],
   report: ['التقرير', 'Report'], allChecks: ['كل الشفت', 'Whole shift'], print: ['طباعة', 'Print'], email: ['إرسال بالإيميل', 'Send by email'], pdf: ['حفظ PDF', 'Save PDF'], share: ['مشاركة PDF', 'Share PDF'], zoom: ['تكبير', 'Zoom'], editCheck: ['تعديل الفحص', 'Change this check'], signHelp: ['اطبع الورقة ووقّعها، ثم وقّعها من موظف Kroger واحتفظ بنسخة.', 'Print and sign it, have the Kroger employee sign it, and keep a copy.'], nothing: ['لا يوجد فحص بعد', 'No check yet'],
   sending: ['جاري الإرسال…', 'Sending…'], sent: ['تم إرسال الإيميل إلى', 'Email sent to'], queued: ['لا يوجد اتصال. سيُرسل الإيميل تلقائياً عند رجوع الشبكة.', 'No connection. The email will go out when the signal returns.'], noAddr: ['أضف إيميل من الإعدادات أولاً', 'Add an email address in Settings first'], mailFail: ['فشل إرسال الإيميل', 'The email could not be sent'], noFile: ['تعذّر حفظ الملف', 'The file could not be saved'],
   types: ['أنواع التريلات', 'Trailer types'], fuelSet: ['حسبة الوقود', 'Fuel estimate'], fuelHelp: ['ما بين الدرجتين تُحسب بالتدريج. إذا الزونات أكثر من واحد، الأبرد هو المعتمد.', 'Between the two temperatures the use is scaled. With more than one zone, the coldest counts.'], tank: ['حجم التنك باللتر', 'Tank size in liters'], warm: ['لتر بالساعة على 34° أو أدفأ', 'Liters per hour at 34° or warmer'], cold: ['لتر بالساعة على 15-° أو أبرد', 'Liters per hour at -15° or colder'], low: ['تنبيه الوقود تحت (%)', 'Ask for fuel below (%)'], badNumber: ['في رقم غير صحيح', 'One of the numbers is not valid'],
@@ -31,24 +33,33 @@ const TEXT = {
   trial: ['نسخة تجربة: البيانات على هذا الجهاز فقط. الطباعة المباشرة والإيميل يعملان بعد التركيب؛ هنا احفظ PDF واطبعه.', 'Trial copy: data stays on this device only. Direct printing and email work once it is installed; here, save the PDF and print that.'], local: ['غير مربوط بـ Google: البيانات على هذا الجهاز فقط. اربطه من الإعدادات.', 'Not connected to Google: data stays on this device only. Connect it in Settings.'],
   offline: ['بدون اتصال – محفوظ على الجهاز', 'Offline – saved on this phone'], full: ['ذاكرة الجهاز ممتلئة، لم يتم الحفظ', 'This phone’s storage is full, not saved'], loadFail: ['تعذّر فتح التقرير', 'The report could not be opened'], none: ['لا يوجد', 'None yet'], finished: ['مكتمل', 'finished'], unfinished: ['غير مكتمل', 'not finished'],
 };
+if (S.OUT) Object.assign(TEXT, {
+  title: ['فحص حرارة Outbound', 'Outbound temp check'], po: ['Route number', 'Route number'], noPo: ['بدون Route', 'No route'],
+  addHelp: ['النوع، الرقم، Route، القراءات، الوقود', 'Type, number, route, readings, fuel'],
+});
 const t = k => TEXT[k][cfg.lang === 'ar' ? 0 : 1];
 
-/* ---- Saved on the phone ---- */
+/* ---- Saved on the phone; each list has its own names ---- */
+const PRE = S.OUT ? 'out.' : 'temp.';
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('temp.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('temp.' + k, JSON.stringify(v)); return true; } catch { return false; } },
+  get(k, d) { try { const v = localStorage.getItem(PRE + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(PRE + k, JSON.stringify(v)); return true; } catch { return false; } },
 };
 let seq = 0; // keeps records made in the same moment in the order they were made
 const uid = () => Date.now().toString(36) + (seq++ % 1296).toString(36).padStart(2, '0') + Math.random().toString(36).slice(2, 8);
 const cfg = store.get('cfg', null) || { lang: 'ar', name: '', pin: '', dev: uid(), api: '', emails: [], auto: false, outbox: [] };
+if (S.OUT && !cfg.api) try { // a phone already connected for the regular check is connected for outbound too
+  const o = JSON.parse(localStorage.getItem('temp.cfg')) || {};
+  for (const k of ['api', 'pin', 'name', 'lang']) if (o[k] && (!cfg[k] || k === 'lang' || k === 'pin')) cfg[k] = o[k];
+} catch {}
 const saveCfg = () => store.set('cfg', cfg);
 let id = store.get('cur', null), items = id ? store.get('r.' + id, {}) : {}, prev = null, stack = store.get('nav', null) || [{ v: 'start' }];
-let online = true, viewing = null, needPin = false, start = null, dupOk = '', history = null, zoom = false;
+let online = true, stale = false, viewing = null, needPin = false, start = null, dupOk = '', history = null, zoom = false;
 const nav = () => stack[stack.length - 1];
 
 function reportIds() {
   const out = [];
-  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('temp.r.')) out.push(k.slice(7)); } } catch {}
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(PRE + 'r.')) out.push(k.slice(PRE.length + 2)); } } catch {}
   return out.sort().reverse();
 }
 const used = its => S.live(its).some(r => /^(tr|rd|rj):|^meta:clear$/.test(r.key));
@@ -81,8 +92,10 @@ function takeOver() {
 }
 const setup = () => { // the original types are always offered, so none of them can get lost
   const v = id ? S.setupOf(items) : (store.get('setup', null) || { v: S.DEFAULT }).v;
-  return { ...v, types: [...new Set([...S.DEFAULT.types, ...v.types])] };
+  return { ...v, types: [...S.DEFAULT.types, ...v.types.filter(x => !original(typeName(x)))] };
 };
+const typeName = x => x.name || x, original = name => S.DEFAULT.types.some(x => typeName(x) === name);
+const setsOf = name => [...(setup().types.find(x => typeName(x) === name) || { sets: [] }).sets];
 function changeSetup(work) {
   const v = JSON.parse(JSON.stringify(setup())), old = items['meta:setup'] || store.get('setup', null);
   work(v);
@@ -109,7 +122,7 @@ const apiId = s => /\/dev\b/.test(s) ? '' : (/^AKfycb[\w-]{14,}$/.exec(s) || [])
 const staffLink = () => location.origin + location.pathname + '#s=' + cfg.api;
 async function api(action, body, ms = 40000) {
   // Plain text on purpose: Google Apps Script does not answer the extra check browsers make for JSON.
-  const r = await fetch(`https://script.google.com/macros/s/${cfg.api}/exec`, { method: 'POST', signal: AbortSignal.timeout(ms), body: JSON.stringify({ ...body, action, pin: cfg.pin }) });
+  const r = await fetch(`https://script.google.com/macros/s/${cfg.api}/exec`, { method: 'POST', signal: AbortSignal.timeout(ms), body: JSON.stringify({ ...body, action: (S.OUT ? 'outbound.' : '') + action, pin: cfg.pin }) });
   const j = await r.json(); // an error page from Google is not JSON and counts as no connection
   if (j.status !== 200) { const e = new Error(j.error); if (j.status !== 503) e.status = j.status; throw e; }
   return j;
@@ -122,7 +135,7 @@ async function doSync() {
   const at = id, before = edits, wasOnline = online, was = JSON.stringify(items);
   try {
     const r = await api('sync', { id: at, items });
-    online = true;
+    online = true; stale = false;
     Object.assign(cfg, { emails: r.settings.emails, auto: r.settings.auto }); saveCfg();
     if (r.prev) store.set('r.' + r.prev.id, r.prev.items);
     if (id !== at) return false;
@@ -135,6 +148,7 @@ async function doSync() {
     return true;
   } catch (e) {
     if (e.status === 401) { needPin = true; render(); }
+    else if (e.message === 'unknown action') { stale = true; softRender(); }
     else if (online) { online = false; softRender(); }
     return false;
   }
@@ -181,7 +195,7 @@ const tidOf = r => r.key.slice(r.key.lastIndexOf(':') + 1);
 const doneAt = r => S.val(items, 'done:' + r);
 const pending = r => doneAt(r) ? [] : S.active(items).filter(x => !rd(r, tidOf(x)));
 const fuelOf = x => S.fuelNow(x, setup().fuel);
-const isLow = p => p < setup().fuel.low;
+const isLow = p => p != null && p < setup().fuel.low;
 const roundsOf = (rep, r) => r === 'all' ? [0, 1, 2, 3].filter(i => S.usedRound(rep.items, i)) : [r];
 const roundText = r => S.roundName(id, r);
 function dueRound() { // the check to do now: the first unfinished one that is not long past, else the last missed one
@@ -191,17 +205,25 @@ function dueRound() { // the check to do now: the first unfinished one that is n
 
 /* ---- One trailer's entry goes through steps. n.d holds what is entered so far; n.mode:
    new = a trailer added now, check = one that is still here, edit = correct some fields, fuel = only record fuel ---- */
-const zs = (d, k) => Array.from({ length: d.zones || 1 }, (_, i) => k + i);
+const zs = (d, k) => Array.from({ length: S.OUT ? d.sets.length : d.zones || 1 }, (_, i) => k + i);
 function stepsOf(n) {
   const d = n.d;
   if (n.mode === 'fuel') return ['fuel'];
-  if (n.mode === 'edit') return { sets: zs(d, 'set'), reads: zs(d, 'read'), zones: ['zones', ...zs(d, 'set'), ...(n.has ? zs(d, 'read') : [])] }[n.f] || [n.f];
+  if (n.mode === 'edit') return { sets: zs(d, 'set'), reads: zs(d, 'read'), zones: ['zones', ...zs(d, 'set'), ...(n.has ? zs(d, 'read') : [])] }[n.f] || (S.OUT && n.f === 'type' && n.changed ? ['type', ...(n.has ? zs(d, 'read') : []), ...(d.zones && n.has && n.dry ? ['fuel'] : [])] : [n.f]);
+  if (S.OUT) return ['type', 'num', 'po', ...zs(d, 'read'), ...(d.zones ? ['fuel'] : [])];
   return ['type', 'num', 'zones', ...zs(d, 'set'), 'po', ...zs(d, 'read'), 'fuel'];
 }
 const onForm = n => n.mode === 'new' || n.mode === 'check'; // these show every field at once, in any order
-function valueOf(d, s) { if (isTemp(s)) { const [k, i] = slot(s); return d[k][i]; } return s === 'zones' || s === 'type' ? d[s] || undefined : d[s] ?? undefined; }
+function valueOf(d, s) { if (isTemp(s)) { const [k, i] = slot(s); return d[k][i] ?? undefined; } return s === 'zones' || s === 'type' ? d[s] || undefined : d[s] ?? undefined; }
+const estimated = (n, s) => s === 'fuel' && n.mode === 'check' && n.est != null; // fuel is followed, so it is not asked again
+function applyType(d, name) { // outbound: the type brings the set temperatures
+  const sets = setsOf(name), changed = JSON.stringify(sets) !== JSON.stringify(d.sets);
+  d.type = name;
+  if (changed) Object.assign(d, { sets, zones: sets.length, reads: [], fuel: null });
+  return changed;
+}
 function nextMissing(n) { // the first field still to be filled, from the current one on and then from the top
-  const list = stepsOf(n), i = list.indexOf(n.s), open = s => valueOf(n.d, s) === undefined && !(s === 'fuel' && n.mode === 'check');
+  const list = stepsOf(n), i = list.indexOf(n.s), open = s => valueOf(n.d, s) === undefined && !estimated(n, s);
   return [...list.slice(i + 1), ...list.slice(0, i + 1)].find(open) || (n.low && !n.told && n.d.fuel == null ? 'low' : undefined);
 }
 const isTemp = s => /^(set|read)\d$/.test(s);
@@ -224,13 +246,14 @@ function commit(n) {
   const tid = n.tid || uid(), old = tr(tid), was = rd(n.r, tid), at = was ? was.at : now;
   const base = { type: d.type, num: d.num, zones: d.zones, sets: d.sets.slice(0, d.zones), po: d.po || '' };
   let fuel = old && old.fuel;
-  if (d.fuel != null) { if (!fuel || at >= fuel.at) fuel = { pct: d.fuel, at }; }
-  else if (String(old.sets) !== String(base.sets)) fuel = { pct: S.fuelNow(old, f, now), at: now }; // another set temp burns at another rate from now on
+  if (!base.zones) fuel = null;
+  else if (d.fuel != null) { if (!fuel || at >= fuel.at) fuel = { pct: d.fuel, at }; }
+  else if (fuel && String(old.sets) !== String(base.sets)) fuel = { pct: S.fuelNow(old, f, now), at: now }; // another set temp burns at another rate from now on
   const next = { ...base, fuel };
   if (old && old.gone) next.gone = old.gone;
   put('tr:' + tid, next);
   if (n.mode !== 'edit' || was) put(`rd:${n.r}:${tid}`, { ...base, reads: d.reads.slice(0, d.zones), at,
-    fuel: d.fuel ?? (was ? was.fuel : S.fuelNow(next, f, at)), est: d.fuel != null ? false : was ? was.est : true });
+    fuel: !base.zones ? null : d.fuel ?? (was ? was.fuel : S.fuelNow(next, f, at)), est: d.fuel != null || !base.zones ? false : was ? was.est : true });
   if (n.mode === 'edit') // a corrected type, number or PO is corrected on the shift's other checks too
     for (const r of [0, 1, 2, 3]) { const x = r !== n.r && rd(r, tid); if (x && (x.type !== base.type || x.num !== base.num || x.po !== base.po)) put(`rd:${r}:${tid}`, { ...plain(x), type: base.type, num: base.num, po: base.po }); }
   if (d.rej && recOf(d.rej)) remove(d.rej);
@@ -249,11 +272,12 @@ function walk(r, skip) { // shows the next trailer of the last check, or the lis
 /* ---- Pieces of a screen ---- */
 const btn = (a, text, cls = '', x = '') => `<button type="button" data-a="${a}" data-x="${esc(x)}" class="${cls}">${text}</button>`;
 const num = s => `<span class="num">${esc(s)}</span>`;
-const deg = v => `${v}°F`;
-const temps = l => num(l.map(deg).join(' / '));
-const head = (title, sub = '') => `<header>${stack.length > 1 ? btn('back', cfg.lang === 'ar' ? '→' : '←').replace('<button', `<button aria-label="${t('back')}"`) : ''}<h1><bdi>${esc(title)}</bdi>${sub ? `<small><bdi>${esc(sub)}</bdi></small>` : ''}</h1>${nav().v !== 'home' ? btn('home', t('home')) : btn('lang', cfg.lang === 'ar' ? 'English' : 'العربية')}</header>${cfg.api && !online ? `<div class="note">${t('offline')}</div>` : ''}`;
+const deg = S.deg;
+const temps = l => num(l.map(deg).join(' / ')), setsText = l => temps(S.same(l) ? l.slice(0, 1) : l);
+const fuelText = (p, est) => p == null ? '' : `${est ? '~' : ''}${Math.round(p)}%`;
+const head = (title, sub = '') => `<header>${stack.length > 1 ? btn('back', cfg.lang === 'ar' ? '→' : '←').replace('<button', `<button aria-label="${t('back')}"`) : ''}<h1><bdi>${esc(title)}</bdi>${sub ? `<small><bdi>${esc(sub)}</bdi></small>` : ''}</h1>${nav().v !== 'home' ? btn('home', t('home')) : btn('lang', cfg.lang === 'ar' ? 'English' : 'العربية')}</header>${cfg.api && !online ? `<div class="note">${t('offline')}</div>` : ''}${stale ? `<div class="note">${t('stale')}</div>` : ''}`;
 const tank = p => `<span class="tank"><i style="width:${Math.min(100, p)}%"></i></span>`;
-const trailerRow = (a, x, p, est, x2) => btn(a, `<span class="t"><b class="num">${esc(x.num)}</b> <small><bdi>${esc(x.type)}</bdi></small>${tank(p)}</span><small>${x2}</small><em class="num">${est ? '~' : ''}${Math.round(p)}%</em>`, isLow(p) ? 'low' : '', x.key);
+const trailerRow = (a, x, p, est, x2) => btn(a, `<span class="t"><b class="num">${esc(x.num)}</b> <small><bdi>${esc(x.type)}</bdi></small>${p == null ? '' : tank(p)}</span><small>${x2}</small><em class="num">${fuelText(p, est)}</em>`, isLow(p) ? 'low' : '', x.key);
 // The number pad is part of the page, so digits are always ready and the phone keyboard never opens here.
 function pad(hint, enter, temp) {
   const n = nav(), key = (k, label = k, aria = '') => btn('key', label, '', k).replace('<button', aria ? `<button aria-label="${aria}"` : '<button');
@@ -272,11 +296,11 @@ function gauge(p) {
 }
 function paintFuel(p) { nav().d.fuel = p; saveNav(); document.getElementById('needle').setAttribute('transform', needle(p)); document.getElementById('pct').textContent = p + '%'; document.getElementById('range').value = p; const c = document.getElementById('cell'); if (c) c.textContent = p + '%'; }
 function fields(n) { // every field of the trailer; the one being filled is marked
-  const d = n.d, z = i => d.zones > 1 ? ` Z${i + 1}` : '', name = s => isTemp(s) ? (s.startsWith('set') ? 'Temp set' : 'Reading') + z(slot(s)[1]) : { type: t('type'), num: t('num'), zones: t('zones'), po: 'PO number', fuel: t('fuel') }[s];
-  const show = s => { const v = valueOf(d, s); return s === 'fuel' ? v != null ? v + '%' : n.mode === 'check' ? `~${n.est ?? 0}%` : '' : v === undefined ? '' : isTemp(s) ? deg(v) : v || '–'; };
+  const d = n.d, z = i => S.OUT ? ` ${S.mark(d.sets, i)} (${d.sets[i] == null ? 'OFF' : d.sets[i] + '°'})` : d.zones > 1 ? ` Z${i + 1}` : '', name = s => isTemp(s) ? (s.startsWith('set') ? 'Temp set' : 'Reading') + z(slot(s)[1]) : { type: t('type'), num: t('num'), zones: t('zones'), po: t('po'), fuel: t('fuel') }[s];
+  const show = s => { const v = valueOf(d, s); return s === 'fuel' ? v != null ? v + '%' : estimated(n, s) ? `~${n.est ?? 0}%` : '' : v === undefined ? '' : isTemp(s) ? deg(v) : v || '–'; };
   return `<div class="fields">${stepsOf(n).map(s => btn('jump', `<small><bdi>${name(s)}</bdi></small><b class="num" ${s === n.s ? 'id="cell"' : ''}>${esc((s === n.s && n.draft && !['zones', 'fuel'].includes(s) ? n.draft : show(s)) || '…')}</b>`, (s === n.s ? 'cur' : show(s) ? 'ok' : '') + (s === 'type' ? ' all' : ''), s)).join('')}</div>`;
 }
-const typeChips = (a, on) => setup().types.map(x => btn(a, `<bdi>${esc(x)}</bdi>`, x === on ? 'on' : '', x)).join('');
+const typeChips = (a, on) => setup().types.map(typeName).map(x => btn(a, `<bdi>${esc(x)}</bdi>`, x === on ? 'on' : '', x)).join('');
 const roundTag = r => {
   if (doneAt(r)) return t('doneTag');
   const m = Math.round((S.roundAt(id, r) - Date.now()) / 60000);
@@ -291,11 +315,11 @@ const VIEWS = {
     return `<header><h1>${t('title')}</h1>${btn('lang', cfg.lang === 'ar' ? 'English' : 'العربية')}</header><div class="body"><label for="name" style="margin-top:0">${t('name')}</label><input id="name" data-f="name" value="${esc(cfg.name)}" autocomplete="name">
     <label>${t('date')}</label><div class="row" style="border:0;padding:0">${btn('day', '−', '', -1).replace('<button', `<button aria-label="${t('prevDay')}"`)}<b class="num" style="font-size:22px">${start.slice(0, 10)}</b>${btn('day', '+', '', 1).replace('<button', `<button aria-label="${t('nextDay')}"`)}</div>
     <label>${t('shift')}</label><div class="seg">${btn('shift', t('day'), 'big' + (k === 'D' ? ' on' : ''), 'D')}${btn('shift', t('night'), 'big' + (k === 'N' ? ' on' : ''), 'N')}</div>
-    <p style="margin-top:22px">${btn('begin', t(known ? 'resume' : 'start'), 'go wide big')}</p><div class="two" style="margin-top:12px">${btn('history', t('old'))}${btn('settings', t('settings'))}</div>
+    <p style="margin-top:22px">${btn('begin', t(known ? 'resume' : 'start'), 'go wide big')}</p><div class="two" style="margin-top:12px">${btn('history', t('old'))}${btn('settings', t('settings'))}</div>${hosted ? '' : `<p style="margin-top:12px"><a class="link" href="${S.OUT ? '../' : 'outbound/'}">${t('other')}</a></p>`}
     ${hosted || !cfg.api ? `<p class="mute" style="margin-top:20px">${t(hosted ? 'trial' : 'local')}</p>` : ''}</div>`;
   },
   home() {
-    const due = dueRound(), all = S.active(items).map(x => ({ x, p: fuelOf(x) })).sort((a, b) => a.p - b.p), low = all.filter(a => isLow(a.p)).length, f = setup().fuel;
+    const due = dueRound(), all = S.active(items).filter(x => x.fuel).map(x => ({ x, p: fuelOf(x) })).sort((a, b) => a.p - b.p), low = all.filter(a => isLow(a.p)).length, f = setup().fuel;
     return head(t('title'), `${idText(id)} – ${cfg.name}`) + (shiftNow() > id ? `<div class="note">${t('shiftOver')}<br>${btn('toStart', t('newShift'))}</div>` : '')
     + `<div class="body"><h2>${t('checks')}</h2><ol class="stops">${[0, 1, 2, 3].map(r => { const c = S.list(items, `rd:${r}:`).length; return `<li class="${doneAt(r) ? 'done' : r === due ? 'now' : ''}">${btn('round', `<span class="dot">${doneAt(r) ? '✓' : r + 1}</span><span><strong class="num">${roundText(r)}</strong>${c ? `<small>${c} ${t('trailers')}</small>` : ''}</span><span class="tag">${roundTag(r)}</span>`, '', r)}</li>`; }).join('')}</ol>
     ${due != null ? `<p style="margin:10px 0 4px">${btn('round', `${t('goOn')} – <span class="num">${roundText(due)}</span>`, 'go wide big', due)}</p>` : ''}
@@ -307,7 +331,7 @@ const VIEWS = {
     return head(`${t('title')} ${roundText(r)}`, idText(id)) + `<div class="body">
     ${left.length ? `<p style="margin-bottom:6px">${btn('walk', `${t('goOn')} (${left.length} ${t('left')})`, 'go wide big')}</p>` : ''}
     <p>${btn('add', `+ ${t('newTr')}<small style="display:block;font-weight:500">${t('addHelp')}</small>`, (left.length ? 'primary' : 'go') + ' wide big')}</p>
-    ${got.length ? `<h2>${t('checked')} (${got.length})</h2><p class="mute" style="margin-bottom:8px">${t('tapEdit')}</p><div class="list">${got.map(x => trailerRow('edit', x, x.fuel, x.est, temps(x.reads))).join('')}</div>` : ''}
+    ${got.length ? `<h2>${t('checked')} (${got.length})</h2><p class="mute" style="margin-bottom:8px">${t('tapEdit')}</p><div class="list">${got.map(x => trailerRow('edit', x, x.fuel, x.est, x.reads.length ? temps(x.reads) : `Route ${num(x.po || '–')}`)).join('')}</div>` : ''}
     <h2 style="margin-top:30px">${t('rejected')}${rej.length ? ` (${rej.length})` : ''}</h2><p class="mute" style="margin-bottom:8px">${t('rejHelp')}</p><div class="list">${rej.map(x => btn('editRej', `${num(x.num)}<small><bdi>${esc(x.type)}</bdi></small>`, '', x.key)).join('')}${btn('addRej', t('addRej'))}</div>
     ${gone.length ? `<h2>${t('gone')}</h2>${gone.map(x => `<div class="row"><span>${num(x.num)} <small class="mute"><bdi>${esc(x.type)}</bdi></small></span>${btn('restore', t('restore'), '', tidOf(x))}</div>`).join('')}` : ''}${got.length || rej.length || gone.length ? `<p style="margin-top:30px">${btn('askReset', t('reset'), 'danger quiet wide', r)}</p>` : ''}</div>
     <div class="pad">${nav().sure ? `<p class="warn" role="alert">${t('finishLeft')}</p>` : ''}${btn('finish', t('finish'), 'primary wide')}</div>`;
@@ -315,16 +339,16 @@ const VIEWS = {
   walk({ r, tid }) {
     const x = tr(tid), all = S.list(items, `rd:${r}:`).length, left = pending(r).length, p = fuelOf(x);
     return head(roundText(r), `${all + 1} ${t('of')} ${all + left}`) + `<div class="body"><div class="hero"><span><bdi>${esc(x.type)}</bdi></span><b class="num">${esc(x.num)}</b></div>
-    <div class="facts"><div><small>${t('setShort')}</small><b>${temps(x.sets)}</b></div><div><small>PO</small><b>${num(x.po || '–')}</b></div><div class="${isLow(p) ? 'low' : ''}"><small>${t('lowNow')}</small><b class="num">~${Math.round(p)}%</b>${tank(p)}</div></div>
+    <div class="facts">${x.sets.length ? `<div><small>${t('setShort')}</small><b>${setsText(x.sets)}</b></div>` : ''}<div><small>${S.OUT ? 'Route' : 'PO'}</small><b>${num(x.po || '–')}</b></div>${p == null ? '' : `<div class="${isLow(p) ? 'low' : ''}"><small>${t('lowNow')}</small><b class="num">~${Math.round(p)}%</b>${tank(p)}</div>`}</div>
     <h2 style="text-align:center">${t('here')}</h2><div class="two">${btn('here', t('yes'), 'yes big')}${btn('gone', t('no'), 'no big')}</div><div class="acts" style="margin-top:12px">${btn('editWalk', t('editInfo'))}${btn('later', t('later'))}</div></div>`;
   },
   step(n) {
-    const d = n.d, s = n.s, list = stepsOf(n), form = onForm(n), last = form ? !list.some(x => x !== s && !(x === 'fuel' && n.mode === 'check') && valueOf(d, x) === undefined) : list.indexOf(s) === list.length - 1, go = t(last ? 'save' : 'next');
+    const d = n.d, s = n.s, list = stepsOf(n), form = onForm(n), last = form ? !list.some(x => x !== s && !estimated(n, x) && valueOf(d, x) === undefined) : list.indexOf(s) === list.length - 1, go = t(last ? 'save' : 'next');
     const sub = n.mode === 'fuel' ? '' : roundText(n.r), top = form && s !== 'low' ? fields(n) : `<div class="hero"><span><bdi>${esc(d.type)}</bdi></span>${s !== 'num' && d.num ? `<b class="num" style="font-size:32px">${esc(d.num)}</b>` : ''}</div>`;
     const h = text => form ? '' : `<h2 style="text-align:center">${text}</h2>`;
     if (isTemp(s)) {
-      const [k, i] = slot(s), label = t(k === 'sets' ? 'set' : 'read') + (d.zones > 1 ? ` – ${t('zone')} ${i + 1}` : '');
-      return head(form ? d.type || t('newTr') : label, form ? `${sub} – ${label}` : sub) + `<div class="body">${top}${h(label)}${k === 'reads' && !form ? `<p style="text-align:center;font-size:20px">${t('setShort')}: <b class="num">${deg(d.sets[i])}</b></p>` : ''}</div>` + pad('°F', go, true);
+      const [k, i] = slot(s), label = t(k === 'sets' ? 'set' : 'read') + (S.OUT ? ` ${S.mark(d.sets, i)}` : d.zones > 1 ? ` – ${t('zone')} ${i + 1}` : '');
+      return head(form ? d.type || t('newTr') : label, form ? `${sub} – ${label}` : sub) + `<div class="body">${top}${h(label)}${k === 'reads' && S.OUT && d.sets[i] == null ? `<p style="text-align:center">${btn('noRead', t('noRead'), 'wide')}</p>` : ''}${k === 'reads' && (S.OUT || !form) ? `<p style="text-align:center;font-size:20px">${t('setShort')}: <b class="num">${deg(d.sets[i])}</b></p>` : ''}</div>` + pad('°F', go, true);
     }
     if (s === 'num' || s === 'po') return head(form ? d.type || t('newTr') : t(s), form ? `${sub} – ${t(s)}` : sub) + `<div class="body">${top}${h(t(s))}${s === 'po' ? `<p style="text-align:center">${btn('noPo', t('noPo'))}</p>` : ''}</div>` + pad(t(s), go);
     if (s === 'type') return head(form ? t('newTr') : t('type'), sub) + `<div class="body">${top}<h2>${t('pickType')}</h2><div class="chips">${typeChips('setType', d.type)}${btn('newType', t('newType'), 'quiet', 'edit')}</div></div>`;
@@ -337,11 +361,11 @@ const VIEWS = {
   },
   edit({ r, tid }) {
     const x = tr(tid), z = rd(r, tid), v = z || x, line = (f, label, val) => btn('field', `<span>${label}</span><small style="font-size:17px;color:inherit">${val}</small>`, '', f);
-    return head(x.num, x.type) + `<div class="body"><div class="list">${line('type', t('type'), `<bdi>${esc(v.type)}</bdi>`)}${line('num', t('num'), num(v.num))}${line('zones', t('zones'), v.zones)}${line('sets', t('set'), temps(v.sets))}${line('po', t('po'), num(v.po || '–'))}
-    ${z ? line('reads', t('read'), temps(z.reads)) + line('fuel', t('fuel'), num(`${z.est ? '~' : ''}${Math.round(z.fuel)}%`)) : ''}</div>${z && !x.gone ? `<p style="margin-top:22px">${btn('goneEdit', t('no'), 'danger wide')}</p>` : ''}</div>`;
+    return head(x.num, x.type) + `<div class="body"><div class="list">${line('type', t('type'), `<bdi>${esc(v.type)}</bdi>`)}${line('num', t('num'), num(v.num))}${S.OUT ? '' : line('zones', t('zones'), v.zones) + line('sets', t('set'), temps(v.sets))}${line('po', t('po'), num(v.po || '–'))}
+    ${z && z.reads.length ? line('reads', t('read'), temps(z.reads)) + line('fuel', t('fuel'), num(fuelText(z.fuel, z.est))) : ''}</div>${z && !x.gone ? `<p style="margin-top:22px">${btn('goneEdit', t('no'), 'danger wide')}</p>` : ''}</div>`;
   },
   rej(n) { return head(t('rejected'), roundText(n.r)) + `<div class="body"><h2>${t('pickType')}</h2><div class="chips">${typeChips('rejType', n.type)}${btn('newType', t('newType'), 'quiet', 'rej')}</div>${n.key ? `<p style="margin-top:18px">${btn('notRej', t('notRej'), 'go wide')}</p><p style="margin-top:10px">${btn('delRej', t(n.sure ? 'sure' : 'del'), 'danger wide')}</p>` : ''}</div>` + pad(t('num'), t('save')); },
-  newType(n) { return head(t('newType').slice(2)) + `<form class="body" data-go="saveType"><label for="tname" style="margin-top:0">${t('typeName')}</label><input id="tname" data-f="tname" value="${esc(n.tname || '')}" autocomplete="off"><p style="margin-top:14px"><button class="go wide">${t('save')}</button></p></form>`; },
+  newType(n) { return head(t('newType').slice(2)) + `<form class="body" data-go="saveType"><label for="tname" style="margin-top:0">${t('typeName')}</label><input id="tname" data-f="tname" value="${esc(n.tname || '')}" autocomplete="off">${S.OUT ? `<label>${t('howReads')}</label><div class="seg">${[0, 1, 2, 3].map(k => btn('reads', k, (n.k || 0) === k ? 'on' : '', k)).join('')}</div>${n.k ? `<p class="mute" style="margin-top:12px">${t('offHelp')}</p>` : `<p class="mute" style="margin-top:8px">${t('dry')}</p>`}${Array.from({ length: n.k || 0 }, (_, i) => `<label for="s${i}">${t('setOf')} ${i + 1} (°F)</label><input id="s${i}" data-f="s${i}" class="num" autocomplete="off" placeholder="-15" value="${esc(n['s' + i] || '')}">`).join('')}` : ''}<p style="margin-top:14px"><button class="go wide">${t('save')}</button></p></form>`; },
   report(n) {
     const rep = n.id === id ? { id, items } : viewing;
     if (!rep) return head(idText(n.id)) + '<div class="body">…</div>';
@@ -365,7 +389,7 @@ const VIEWS = {
   settings(n) {
     const c = setup(), field = (k, v) => `<label for="${k}">${t(k)}</label><input id="${k}" data-f="${k}" class="num" inputmode="decimal" autocomplete="off" value="${esc(n[k] ?? v)}">`;
     return head(t('settings')) + `<div class="body"><div class="seg">${btn('lang', 'العربية', cfg.lang === 'ar' ? 'on' : '', 'ar')}${btn('lang', 'English', cfg.lang === 'en' ? 'on' : '', 'en')}</div>
-    <h2>${t('types')}</h2>${c.types.map(x => `<div class="row"><bdi>${esc(x)}</bdi>${S.DEFAULT.types.includes(x) ? '' : btn('delType', t(n.sure === x ? 'sure' : 'del'), 'danger', x)}</div>`).join('')}<p style="margin-top:10px">${btn('newType', t('newType'), 'wide', 'settings')}</p>
+    <h2>${t('types')}</h2>${c.types.map(y => ({ x: typeName(y), y })).map(({ x, y }) => `<div class="row"><span><bdi>${esc(x)}</bdi>${S.OUT ? `<br><small class="mute">${y.sets.length ? temps(y.sets) : t('dry')}</small>` : ''}</span>${original(x) ? '' : btn('delType', t(n.sure === x ? 'sure' : 'del'), 'danger', x)}</div>`).join('')}<p style="margin-top:10px">${btn('newType', t('newType'), 'wide', 'settings')}</p>
     <h2>${t('fuelSet')}</h2><p class="mute">${t('fuelHelp')}</p>${['tank', 'warm', 'cold', 'low'].map(k => field(k, c.fuel[k])).join('')}<p style="margin-top:14px">${btn('saveFuel', t('save'), 'go wide')}</p>
     ${cfg.api ? `<h2>${t('email')}</h2><label for="emails">${t('emails')}</label><textarea id="emails" data-f="emails" class="num" inputmode="email" autocapitalize="off" spellcheck="false">${esc(n.emails ?? cfg.emails.join('\n'))}</textarea>
     <label class="check"><input type="checkbox" id="auto" data-f="auto"${(n.auto ?? cfg.auto) ? ' checked' : ''}>${t('auto')}</label><p style="margin-top:14px">${btn('saveMail', t('save'), 'go wide')}</p>
@@ -389,12 +413,15 @@ const softRender = () => { if (!app.contains(document.activeElement) || !/INPUT|
 
 /* ---- Actions ---- */
 const sure = (x = true) => { const n = nav(); if (n.sure === x) return true; n.sure = x; saveNav(); render(); return false; }; // these buttons need a second press
-const newTrailer = (r, d) => openStep({ v: 'step', mode: 'new', r, d: { type: '', zones: 0, sets: [], reads: [], ...d } }, d ? 'zones' : 'type');
+const newTrailer = (r, d) => {
+  if (S.OUT) { const e = { sets: [], reads: [], zones: 0, type: '', fuel: null, ...d }; if (d) applyType(e, d.type); return openStep({ v: 'step', mode: 'new', r, d: e }, d ? 'po' : 'type'); }
+  return openStep({ v: 'step', mode: 'new', r, d: { type: '', zones: 0, sets: [], reads: [], ...d } }, d ? 'zones' : 'type');
+};
 function markGone(r, tid) {
   put('tr:' + tid, { ...plain(tr(tid)), gone: { at: Date.now(), r, id } });
   if (rd(r, tid)) remove(`rd:${r}:${tid}`);
 }
-const pdfFile = async () => { const n = nav(), rep = n.id === id ? { id, items } : viewing; return new File([await S.toPDF(rep, roundsOf(rep, n.r))], `temp-check-${rep.id}${n.r === 'all' ? '' : '-' + S.roundName(rep.id, n.r).replace(' ', '')}.pdf`, { type: 'application/pdf' }); };
+const pdfFile = async () => { const n = nav(), rep = n.id === id ? { id, items } : viewing; return new File([await S.toPDF(rep, roundsOf(rep, n.r))], `temp-check-${S.OUT ? 'outbound-' : ''}${rep.id}${n.r === 'all' ? '' : '-' + S.roundName(rep.id, n.r).replace(' ', '')}.pdf`, { type: 'application/pdf' }); };
 function take(n) { // puts what was typed into the entry; false when it is not usable
   const bad = k => { toast(t(k)); return false; };
   if (isTemp(n.s)) {
@@ -406,7 +433,7 @@ function take(n) { // puts what was typed into the entry; false when it is not u
     if (S.active(items).some(x => x.num === n.draft && tidOf(x) !== n.tid) && dupOk !== n.draft) { dupOk = n.draft; render(); return false; }
     n.d.num = n.draft;
   } else if (n.s === 'po') n.d.po = n.draft || '';
-  else if (n.s === 'fuel' && n.d.fuel == null && (n.mode !== 'check' || n.fill)) return bad('moveGauge');
+  else if (n.s === 'fuel' && n.d.fuel == null && (!estimated(n, 'fuel') || n.fill)) return bad('moveGauge');
   return true;
 }
 const ACT = {
@@ -430,8 +457,9 @@ const ACT = {
   },
   walk() { walk(nav().r); },
   here() {
-    const n = nav(), x = tr(n.tid);
-    push(openStep({ v: 'step', mode: 'check', r: n.r, tid: n.tid, low: isLow(fuelOf(x)), est: Math.round(fuelOf(x)), d: { ...plain(x), fuel: null, sets: [...x.sets], reads: [] } }, 'read0'));
+    const n = nav(), x = tr(n.tid), p = fuelOf(x);
+    if (S.OUT && !x.sets.length) { const s = { mode: 'check', r: n.r, tid: n.tid, d: { ...plain(x), reads: [], fuel: null } }; stack.push(s); return commit(s); } // a dry trailer only has to be here
+    push(openStep({ v: 'step', mode: 'check', r: n.r, tid: n.tid, low: isLow(p), est: p == null ? null : Math.round(p), d: { ...plain(x), fuel: null, sets: [...x.sets], reads: [] } }, 'read0'));
   },
   gone() { const n = nav(), x = tr(n.tid); markGone(n.r, n.tid); toast(`${x.num} – ${t('removed')}`); walk(n.r); },
   goneEdit() { if (!sure()) return toast(t('sure')); const n = nav(); markGone(n.r, n.tid); pop(); toast(t('removed')); },
@@ -443,12 +471,14 @@ const ACT = {
   editWalk() { push({ v: 'edit', r: nav().r, tid: nav().tid }); },
   field(f) {
     const { r, tid } = nav(), z = rd(r, tid), v = z || tr(tid), d = { type: v.type, num: v.num, zones: v.zones, sets: [...v.sets], po: v.po, reads: z ? [...z.reads] : [], fuel: null };
-    const n = { v: 'step', mode: 'edit', f, r, tid, has: !!z, d };
+    const n = { v: 'step', mode: 'edit', f, r, tid, has: !!z, dry: !v.sets.length, d };
     if (f === 'fuel') d.fuel = Math.round(z.fuel);
     push(openStep(n, stepsOf(n)[0]));
   },
   fuelOnly(x) { const tid = x.slice(3), v = tr(tid); push(openStep({ v: 'step', mode: 'fuel', tid, d: { type: v.type, num: v.num, zones: v.zones, sets: v.sets, fuel: Math.round(fuelOf(v)) } }, 'fuel')); },
-  setType(x) { nav().d.type = x; advance(); },
+  setType(x) { const n = nav(); if (S.OUT) n.changed = applyType(n.d, x); else n.d.type = x; advance(); },
+  noRead() { const n = nav(); n.d.reads[slot(n.s)[1]] = 'OFF'; advance(); },
+  reads(x) { nav().k = +x; saveNav(); render(); },
   zones(x) { nav().d.zones = +x; advance(); },
   noPo() { nav().d.po = ''; advance(); },
   notYet() { nav().told = true; advance(); },
@@ -490,18 +520,20 @@ const ACT = {
   saveType() {
     const n = nav(), name = (n.tname || '').trim().slice(0, 40);
     if (!name) return toast(t('typeName'));
-    const same = setup().types.find(x => x.toLowerCase() === name.toLowerCase()), type = same || name;
-    if (!same) changeSetup(v => { v.types.push(name); });
+    const same = setup().types.map(typeName).find(x => x.toLowerCase() === name.toLowerCase()), type = same || name;
+    const sets = Array.from({ length: n.k || 0 }, (_, i) => (n['s' + i] || '').trim().replace('−', '-')).map(x => x && !/^off$/i.test(x) ? Number(x) : null);
+    if (sets.some(x => x !== null && !(x >= -60 && x <= 130))) return toast(t('badTemp'));
+    if (!same) changeSetup(v => { v.types.push(S.OUT ? { name, sets } : name); });
     pop(); toast(t('saved'));
     if (n.from === 'rej') ACT.rejType(type); else if (n.from === 'edit') ACT.setType(type);
   },
-  delType(x) { if (!sure(x)) return; nav().sure = null; changeSetup(v => { v.types = v.types.filter(y => y !== x); }); render(); toast(t('deleted')); },
+  delType(x) { if (!sure(x)) return; nav().sure = null; changeSetup(v => { v.types = v.types.filter(y => typeName(y) !== x); }); render(); toast(t('deleted')); },
   saveFuel() {
     const n = nav(), cur = setup().fuel, v = {};
     for (const k of ['tank', 'warm', 'cold', 'low']) v[k] = Number(String(n[k] ?? cur[k]).replace(',', '.'));
     if (!(v.tank > 0 && v.warm > 0 && v.cold > 0 && v.low >= 0 && v.low < 100)) return toast(t('badNumber'));
     const now = Date.now(); // what was used until now stays as it was estimated; the new numbers count from here
-    if (id) for (const x of S.active(items)) put(x.key, { ...plain(x), fuel: { pct: S.fuelNow(x, cur, now), at: now } });
+    if (id) for (const x of S.active(items).filter(x => x.fuel)) put(x.key, { ...plain(x), fuel: { pct: S.fuelNow(x, cur, now), at: now } });
     changeSetup(s => { s.fuel = v; }); toast(t('saved'));
   },
   finish() {
@@ -539,8 +571,8 @@ const ACT = {
   resetYes() {
     const x = nav().ask;
     if (x === 'all') { // only without a server, where the reports are this device's own
-      for (const i of reportIds()) localStorage.removeItem('temp.r.' + i);
-      localStorage.removeItem('temp.cur');
+      for (const i of reportIds()) localStorage.removeItem(PRE + 'r.' + i);
+      localStorage.removeItem(PRE + 'cur');
       id = null; items = {}; prev = null; ACT.toStart(); return toast(t('resetDone'));
     }
     if (x === 'shift') {
@@ -569,7 +601,7 @@ const ACT = {
   async pin() {
     cfg.pin = document.getElementById('pin').value; toast(t('checking'), 40000);
     try { await api('reports'); toast('✓'); needPin = false; saveCfg(); render(true); sync(); }
-    catch (err) { toast(err.status === 500 ? err.message : t(err.status === 401 ? 'pinBad' : err.status === 429 ? 'pinLock' : 'noReach'), 6000); }
+    catch (err) { if (err.message === 'unknown action') { stale = true; needPin = false; saveCfg(); toast(''); return render(true); } toast(err.status === 500 ? err.message : t(err.status === 401 ? 'pinBad' : err.status === 429 ? 'pinLock' : 'noReach'), 6000); }
   },
 };
 
@@ -600,7 +632,7 @@ async function boot() {
   if (cfg.api && !cfg.pin) needPin = true;
   render(true);
   if (hosted) return;
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register(S.OUT ? '../sw.js' : 'sw.js').catch(() => {});
   sync();
 }
 boot();

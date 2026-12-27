@@ -13,6 +13,7 @@ textarea{min-height:92px;resize:vertical}
 label{display:block;font-weight:650;margin:16px 0 6px}
 h1,h2,p{margin:0}
 .num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.link{display:block;text-align:center;padding:13px;border-radius:10px;background:var(--soft);color:var(--link);font-weight:650;text-decoration:none}
 .primary{background:var(--blue);color:#fff}.go{background:var(--yellow);color:#17130a}.wide{width:100%}.quiet{background:none;color:var(--link)}.danger{color:var(--bad)}
 .mute{color:var(--mute)}.warn{color:var(--bad);font-weight:650}
 header{background:var(--blue);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:3}

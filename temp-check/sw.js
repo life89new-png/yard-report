@@ -1,6 +1,6 @@
 // Keeps the app opening where there is no signal: network first, saved copy otherwise.
-const CACHE = 'temp-check-4';
-const FILES = ['./', 'style.css', 'sheet.js', 'app.js', 'manifest.json', 'icon.svg'];
+const CACHE = 'temp-check-5';
+const FILES = ['./', 'style.css', 'sheet.js', 'app.js', 'manifest.json', 'icon.svg', 'outbound/', 'outbound/manifest.json'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

@@ -11,15 +11,18 @@ const PIN = '';
 const COLS = ['report', 'used', 'finished', 'names', 'updated', 'data']; // data continues in the next columns
 const CELL = 45000; // a cell holds at most 50,000 characters
 
+let area = ''; // '' the regular list, 'Outbound' the outbound list: each has its own page and settings
+
 function doGet() {
-  return reply_({ app: 'temp-check', ready: PIN.length >= 6 });
+  return reply_({ app: 'temp-check', ready: PIN.length >= 6, outbound: true });
 }
 
 function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
     checkPin_(body.pin);
-    const action = { sync: sync_, reports: reports_, report: report_, settings: settings_, send: send_ }[body.action];
+    const name = String(body.action).replace(/^outbound\./, () => { area = 'Outbound'; return ''; });
+    const action = { sync: sync_, reports: reports_, report: report_, settings: settings_, send: send_ }[name];
     if (!action) fail_(400, 'unknown action');
     return reply_(Object.assign({ status: 200 }, action(body)));
   } catch (err) {
@@ -47,9 +50,9 @@ function locked_(work) { // one phone at a time, so nothing is overwritten
 /* ---- One row per report ---- */
 function table_() {
   const book = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = book.getSheetByName('Reports');
+  let sheet = book.getSheetByName(area || 'Reports');
   if (!sheet) {
-    sheet = book.insertSheet('Reports');
+    sheet = book.insertSheet(area || 'Reports');
     sheet.getRange(1, 1, 1, COLS.length).setValues([COLS]);
     sheet.setFrozenRows(1);
   }
@@ -107,13 +110,13 @@ function report_(body) {
   return { id: body.id, items: at ? read_(sheet, at.row) : {} };
 }
 function getSettings_() {
-  return JSON.parse(PropertiesService.getScriptProperties().getProperty('settings') || '{"emails":[],"auto":false}');
+  return JSON.parse(PropertiesService.getScriptProperties().getProperty('settings' + area) || '{"emails":[],"auto":false}');
 }
 function settings_(body) {
   const emails = (body.emails || []).map(e => String(e).trim()).filter(Boolean);
   if (emails.length > 20 || !emails.every(e => /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(e))) fail_(400, 'bad email address');
   const saved = { emails: emails, auto: !!body.auto };
-  PropertiesService.getScriptProperties().setProperty('settings', JSON.stringify(saved));
+  PropertiesService.getScriptProperties().setProperty('settings' + area, JSON.stringify(saved));
   return saved;
 }
 function send_(body) { // from the sheet owner's Gmail, to the saved addresses only
@@ -123,10 +126,10 @@ function send_(body) { // from the sheet owner's Gmail, to the saved addresses o
     if (before) return { sent: JSON.parse(before) }; // the phone lost the answer and asked again: do not send twice
     const to = getSettings_().emails;
     if (!to.length) fail_(400, 'no email address saved');
-    const pdf = Utilities.base64Decode(body.pdf), shift = id.slice(-1) === 'N' ? 'Night' : 'Day', part = String(body.part || '').replace(/[^\w ]/g, '').slice(0, 20), title = ('Temp Check ' + id.slice(0, 10) + ' ' + shift + ' ' + part).trim();
+    const pdf = Utilities.base64Decode(body.pdf), shift = id.slice(-1) === 'N' ? 'Night' : 'Day', part = String(body.part || '').replace(/[^\w ]/g, '').slice(0, 20), title = ('Temp Check ' + (area && area + ' ') + id.slice(0, 10) + ' ' + shift + ' ' + part).trim();
     if (String.fromCharCode(pdf[0], pdf[1], pdf[2], pdf[3]) !== '%PDF') fail_(400, 'bad file');
     MailApp.sendEmail({ to: to.join(','), subject: title, body: title + ' is attached.', name: 'Temp Check',
-      attachments: [Utilities.newBlob(pdf, 'application/pdf', 'temp-check-' + id + '.pdf')] });
+      attachments: [Utilities.newBlob(pdf, 'application/pdf', 'temp-check-' + (area && 'outbound-') + id + '.pdf')] });
     cache.put(key, JSON.stringify(to), 21600);
     return { sent: to };
   });
