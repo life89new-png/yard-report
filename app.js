@@ -23,7 +23,8 @@ const TEXT = {
   unconfHelp: ['ستُعتبر خارج الساحة ولن تظهر للشفت القادم.', 'They count as gone and will not be offered to the next shift.'], allGood: ['كل شيء مكتمل.', 'Everything is complete.'], finishNow: ['إنهاء وإرسال', 'Finish and send'], finishOnly: ['إنهاء', 'Finish'],
   email: ['إرسال بالإيميل', 'Send by email'], print: ['طباعة', 'Print'], pdf: ['حفظ PDF', 'Save PDF'], share: ['مشاركة PDF', 'Share PDF'], zoom: ['تكبير', 'Zoom'], edit: ['تعديل', 'Edit'], newShift: ['شفت جديد', 'New shift'],
   sending: ['جاري الإرسال…', 'Sending…'], sent: ['تم إرسال الإيميل إلى', 'Email sent to'], queued: ['لا يوجد اتصال. سيُرسل الإيميل تلقائياً عند رجوع الشبكة.', 'No connection. The email will go out when the signal returns.'],
-  staff: ['رابط الموظفين', 'Link for employees'], copy: ['نسخ الرابط', 'Copy link'], copied: ['تم النسخ', 'Copied'], gurl: ['رابط Google (Web app URL)', 'Google link (Web app URL)'], connect: ['ربط', 'Connect'], disconnect: ['فصل هذا الجهاز', 'Disconnect this device'], badLink: ['الرابط غير صحيح', 'That link is not right'],
+  staff: ['رابط الموظفين', 'Link for employees'], copy: ['نسخ الرابط', 'Copy link'], copied: ['تم النسخ', 'Copied'], gurl: ['رابط Google (Web app URL)', 'Google link (Web app URL)'], connect: ['ربط', 'Connect'], disconnect: ['فصل هذا الجهاز', 'Disconnect this device'], badLink: ['الرابط غير صحيح. انسخ Web app URL الذي ينتهي بـ /exec', 'That link is not right. Copy the Web app URL that ends in /exec'],
+  checkLink: ['فحص رابط Google', 'Check the Google link'], checkHelp: ['إذا لم يتصل، افتح الفحص. الصحيح أن تظهر صفحة فيها: "ready":true', 'If it does not connect, open the check. A working link shows a page with: "ready":true'],
   checking: ['جاري الاتصال…', 'Connecting…'], noReach: ['لم يصل إلى Google. تأكد من الشبكة، ومن أن النشر على Anyone', 'Could not reach Google. Check the signal, and that the script is deployed for Anyone'],
   noAddr: ['أضف إيميل من الإعدادات أولاً', 'Add an email address in Settings first'], mailFail: ['فشل إرسال الإيميل', 'The email could not be sent'],
   emails: ['الإيميلات (إيميل بكل سطر)', 'Email addresses (one per line)'], auto: ['إرسال نسخة تلقائياً عند الانتهاء', 'Send a copy automatically when finished'], badMail: ['إيميل غير صحيح', 'That email address is not valid'], needNet: ['يلزم اتصال بالشبكة', 'This needs a connection'],
@@ -84,7 +85,7 @@ function suggestShift() { const now = shiftNow(); return id && now <= id && S.va
 const idText = i => `${i.slice(0, 10)} ${t(i.endsWith('N') ? 'night' : 'day')}`;
 
 /* ---- The Google Sheet: cfg.api is the deployment id of its script ---- */
-const apiId = s => (/^[\w-]{20,}$/.exec(s) || [])[0] || (/\/s\/([\w-]{20,})(?:\/|$)/.exec(s) || [])[1] || '';
+const apiId = s => /\/dev\b/.test(s) ? '' : (/^AKfycb[\w-]{14,}$/.exec(s) || [])[0] || (/\/s\/(AKfycb[\w-]{14,})(?:\/|$)/.exec(s) || [])[1] || ''; // not the /dev test link
 const staffLink = () => location.origin + location.pathname + '#s=' + cfg.api;
 async function api(action, body, ms = 40000) {
   // Plain text on purpose: Google Apps Script does not answer the extra check browsers make for JSON.
@@ -308,7 +309,7 @@ const VIEWS = {
 };
 function render(top) {
   document.documentElement.lang = cfg.lang; document.documentElement.dir = cfg.lang === 'ar' ? 'rtl' : 'ltr';
-  if (needPin) { app.innerHTML = `<header><h1>${t('title')}</h1></header><form class="body" id="pinform"><label for="pin">${t('pin')}</label><input id="pin" type="password" autocomplete="current-password"><p style="margin-top:14px"><button class="go wide">${t('enter')}</button></p><p style="margin-top:8px"><button type="button" data-a="disconnect" class="quiet wide">${t('cancel')}</button></p></form>`; return; }
+  if (needPin) { app.innerHTML = `<header><h1>${t('title')}</h1></header><form class="body" id="pinform"><label for="pin">${t('pin')}</label><input id="pin" type="password" autocomplete="current-password"><p style="margin-top:14px"><button class="go wide">${t('enter')}</button></p><p style="margin-top:8px"><button type="button" data-a="disconnect" class="quiet wide">${t('cancel')}</button></p><p class="mute" style="margin-top:22px">${t('checkHelp')}</p><p style="margin-top:8px"><a style="color:var(--link);font-weight:650" target="_blank" rel="noopener" href="https://script.google.com/macros/s/${esc(cfg.api)}/exec">${t('checkLink')}</a></p></form>`; return; }
   if (!id && !['start', 'history', 'settings', 'report'].includes(nav().v)) stack = [{ v: 'start' }];
   if (!VIEWS[nav().v]) stack = [{ v: id ? 'home' : 'start' }];
   app.innerHTML = VIEWS[nav().v](nav());
