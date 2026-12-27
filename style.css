@@ -67,5 +67,7 @@ header button{background:#ffffff24;color:#fff;min-width:48px}
 #toast.on{opacity:1}
 @media(max-height:640px){.keys button{min-height:44px}.door b{font-size:36px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-@page{size:letter portrait;margin:0}
-@media print{body,.sheets{background:#fff;padding:0;display:block;overflow:visible}#app{max-width:none;display:block}#app>:not(.sheets),#toast{display:none!important}.sheet,.zoom .sheet{width:8.5in;height:10.98in;break-after:page}.sheet:last-child{break-after:auto}}
+/* One page is one sheet of paper: smaller than Letter and A4 with the margins any printer or phone adds */
+@page{margin:.35in}
+@media print{html,body{height:auto;min-height:0;margin:0;background:#fff}.sheets{background:#fff;padding:0;display:block;overflow:visible}#app{max-width:none;min-height:0;display:block}#app>:not(.sheets),#toast{display:none!important}
+.sheet,.zoom .sheet{width:7.25in;height:9.47in;max-width:100%;margin:0 auto;break-inside:avoid;break-after:page}.sheet:last-child{break-after:auto}}

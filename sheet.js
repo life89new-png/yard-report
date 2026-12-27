@@ -5,74 +5,86 @@
 (function (root) {
   'use strict';
 
-  // Companies, in sheet order. cats = the kinds of load that have a row on the sheet.
-  const COMPANIES = [
-    { id: 'city', name: 'City Dash', cats: ['Meat Try'] },
-    { id: 'rti', name: 'RTI', cats: ['Milk Cartes'] },
-    { id: 'steppy', name: 'Steppy', cats: ['IGPS'] },
-    { id: 'jb', name: 'JB Hunt', cats: ['Chep Pallets'] },
-    { id: 'rcs', name: 'RCS', cats: ['White Pallet'] },
-    { id: 'ven', name: 'Venture / Tran', cats: ['Peco Pallet'] },
-    { id: 'glm', name: 'GLM / TMX / Greif', cats: ['RPC'] },
-    { id: 'ff', name: 'First Fleet', cats: ['Pyton Totes', 'Chep Pallets'] },
-    { id: 'step', name: 'Stepanov', cats: ['Baled Pallet'] },
-    { id: 'grief', name: 'Grief', cats: ['Cardboard'] },
-    { id: 'kroger', name: 'Kroger Trailers', noEmpty: true, cats: ['Meat Trays', 'RPC', 'Tamarac Milk', 'Milk Carts', 'BREAD Trys',
-      'Plastic Pallet', 'Stackers Pallet', 'Chep Pallets', 'Mix Pallet', 'Peco Pallet', 'IGPS Pallet', 'Cardboard',
-      'Faciltey Trailer', 'Reclamation', 'Peyton totes'] },
-    { id: 'divert', name: 'Divert', cats: ['Clean pins', 'Salvage Loaded'] },
-  ];
-  const YARD = { id: 'yard', name: 'Yard Trailer', cats: ['Plastic Pallet', 'Bad Plastic pallets', 'Stackers Pallet'] };
-  const RESERVE = { id: 'reserve', name: 'Reserve Trailer', cats: [''] };
-  const RECV = { id: 'recv', name: 'RTI – Receiving Door', cats: [''] }; // doors 401 to 409; the door itself is not recorded
-  // The bad plastic pallet trailers that stay in the yard: always offered, whatever the last shift recorded.
-  const BAD_TRAILERS = ['305026', '305027', '301145', '301131', '305022', '303587', '305021', '301133'];
-  const company = id => id === 'yard' ? YARD : id === 'reserve' ? RESERVE : id === 'recv' ? RECV : COMPANIES.find(c => c.id === id);
-
-  // Doors and who they belong to.
-  const DOORS = {
-    31: 'grief', 32: 'step', 33: 'salvage33', 34: 'city', 35: 'bread', 36: 'rcs', 37: 'jb', 38: 'grief', 39: 'divert',
-    40: 'ff', 41: 'glm', 42: 'ven', 45: 'steppy',
-    328: 'city', 329: 'jb', 330: 'ven', 331: 'rcs', 170: 'rcs', 168: 'jb', 101: 'grief',
-    240: 'divert', 431: 'steppy', 432: 'jb', 433: 'rcs', 434: 'ven', 435: 'step', 436: 'grief',
+  /* The sheet as printed today. The employees can change it in the app (Settings > Edit sheet and doors);
+     the changed copy is kept in the report itself (meta:layout), so old reports still print as they were.
+     ids never change when something is renamed, so what is already recorded stays in its row.
+     A company:  head  title on the sheet     doors [{d, site, to, own, ask}]     loads [{id, name}] one row each
+       to: print the door's trailer in that load row     own: the door has a row of its own with this label
+       ask: ask whose trailer it is     inline: a single door is named in the row label     recv: receiving door row */
+  const load = (name, o) => ({ id: name, name, ...o }), at = (site, ...list) => list.map(d => ({ d: String(d), site }));
+  const DEFAULT = {
+    companies: [
+      { id: 'city', name: 'City Dash', head: 'City Dash/Empty', doors: [...at('salvage', 34), ...at('300', 328)], loads: [load('Meat Try')] },
+      { id: 'rti', name: 'RTI', head: 'RTI/Empty', recv: 1, doors: [{ d: '33', site: 'salvage', own: 'Salvage', ask: 1 }], loads: [load('Milk Cartes')] },
+      { id: 'steppy', name: 'Steppy', head: 'Steppy/Empty', label: 'In doors', doors: [...at('salvage', 45), ...at('400', 431)], loads: [load('IGPS')] },
+      { id: 'jb', name: 'JB Hunt', head: 'JB Hunt/Empty', blank: 1, doors: [...at('salvage', 37), ...at('300', 168, 329), ...at('400', 432)], loads: [load('Chep Pallets', { gray: 1, shade: 1 })] },
+      { id: 'rcs', name: 'RCS', head: 'RCS/Empty', doors: [...at('salvage', 36), ...at('300', 170, 331), ...at('400', 433)], loads: [load('White Pallet')] },
+      { id: 'ven', name: 'Venture / Tran', head: 'Ven/Tran/Empty', label: 'IN Door', shade: 1, doors: [...at('salvage', 42), ...at('400', 434), ...at('300', 330)], loads: [load('Peco Pallet')] },
+      { id: 'glm', name: 'GLM / TMX / Greif', head: 'GLM/TMX/Greif/Empty', shade: 1, doors: at('salvage', 41), loads: [load('RPC')] },
+      { id: 'ff', name: 'First Fleet', head: 'First Fleet/Empty', label: 'IN Door', inline: 1, shade: 1, doors: at('salvage', 40), loads: [load('Pyton Totes'), load('Chep Pallets')] },
+      { id: 'step', name: 'Stepanov', head: 'Stepanov/Empty', shade: 1, doors: [...at('salvage', 32), ...at('400', 435)], loads: [load('Baled Pallet')] },
+      { id: 'grief', name: 'Grief', head: 'Grief/Empty', doors: [...at('salvage', 31, 38), ...at('300', 101), ...at('400', 436)], loads: [load('Cardboard', { lines: 2 })] },
+      { id: 'kroger', name: 'Kroger Trailers', head: 'Kroger Trailers', noCount: 1, doors: [{ d: '35', site: 'salvage', to: 'BREAD Trys' }], loads: ['Meat Trays', 'RPC', 'Tamarac Milk', 'Milk Carts', 'BREAD Trys',
+        'Plastic Pallet', 'Stackers Pallet', 'Chep Pallets', 'Mix Pallet', 'Peco Pallet', 'IGPS Pallet', 'Cardboard', 'Faciltey Trailer', 'Reclamation', 'Peyton totes'].map(n => load(n)) },
+      { id: 'divert', name: 'Divert', head: 'Divert/Empty', shade: 1, doors: [...at('salvage', 39), ...at('400', 240)], loads: [load('Clean pins'), load('Salvage Loaded', { shade: 1 })] },
+    ],
+    // The order in which the doors are walked; yard and recv take a list of trailers instead of one door.
+    steps: { salvage: ['31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '45'], 300: ['328', '329', '330', '331', '170', '168', '101'],
+      400: ['240', 'yard', 'recv', '431', '432', '433', '434', '435', '436'] },
+    // The bad plastic pallet trailers that stay in the yard: always offered, whatever the last shift recorded.
+    bad: ['305026', '305027', '301145', '301131', '305022', '303587', '305021', '301133'],
   };
-  const doorOwner = d => DOORS[d] === 'salvage33' ? 'Salvage' : DOORS[d] === 'bread' ? 'Kroger – BREAD Trys' : company(DOORS[d]).name;
-
-  // Steps that take a list of trailers instead of one door.
-  const LISTS = ['yard', 'recv'];
-
-  // The walk through each area. Areas with steps go in this order; the others show the company list.
-  const SITES = [
-    { id: 'salvage', name: 'Salvage', steps: [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 45] },
-    { id: 'buckeye', name: 'Buckeye' },
-    { id: '300', name: '300 Site', steps: [328, 329, 330, 331, 170, 168, 101] },
-    { id: '400', name: '400 Site', steps: [240, 'yard', 'recv', 431, 432, 433, 434, 435, 436] },
-    { id: '700', name: '700 Site' },
-  ];
+  const LISTS = ['yard', 'recv'], BAD = 'Bad Plastic pallets', MAX_DOORS = 8;
   // Trailers recorded here are offered again to the next shift.
   const CARRY = ['buckeye', '700', 'yard', 'reserve'];
 
-  // Sheet rows: [label, kind, argument, options]
-  const doors = (label, list) => [[label, 'doors', list], ['Trailer Number', 'nums', list]];
-  const SHEET = [
-    { co: 'city', head: 'City Dash/Empty', rows: [...doors('In Door', [34, 328]), ['Meat Try', 'load']] },
-    { co: 'rti', head: 'RTI/Empty', rows: [['In Reciving Door', 'load', 'recv'], ['Salvage (33)', 'door', 33, { gray: 1 }], ['Milk Cartes', 'load']] },
-    { co: 'steppy', head: 'Steppy/Empty', rows: [...doors('In doors', [45, 431]), ['IGPS', 'load']] },
-    { co: 'jb', head: 'JB Hunt/Empty', rows: [...doors('In Door', [37, 168, 329, 432]), ['Chep Pallets', 'load', 0, { gray: 1, shade: 1 }], ['', 'blank', 0, { shade: 1 }]] },
-    { co: 'rcs', head: 'RCS/Empty', rows: [...doors('In Door', [36, 170, 331, 433]), ['White Pallet', 'load']] },
-    { co: 'ven', head: 'Ven/Tran/Empty', shade: 1, rows: [...doors('IN Door', [42, 434, 330]), ['Peco Pallet', 'load']] },
-    { co: 'glm', head: 'GLM/TMX/Greif/Empty', shade: 1, rows: [...doors('In Door', [41]), ['RPC', 'load']] },
-    { co: 'ff', head: 'First Fleet/Empty', shade: 1, rows: [['IN Door(40)', 'door', 40], ['Pyton Totes', 'load'], ['Chep Pallets', 'load']] },
-    { co: 'step', head: 'Stepanov/Empty', shade: 1, rows: [...doors('In Door', [32, 435]), ['Baled Pallet', 'load']] },
-    { co: 'grief', head: 'Grief/Empty', rows: [...doors('In Door', [31, 38, 101, 436]), ['Cardboard', 'load', 0, { lines: 2 }]] },
-    { co: 'kroger', head: 'Kroger Trailers', noCount: 1, rows: company('kroger').cats.map(c => [c, 'load']) },
-    { co: 'divert', head: 'Divert/Empty', shade: 1, rows: [...doors('In Door', [39, 240]), ['Clean pins', 'load'], ['Salvage Loaded', 'load', 0, { shade: 1 }]] },
-  ];
+  // Everything the screens and the drawing look up in one layout
+  function makeView(def) {
+    const one = [{ id: '', name: '' }], kroger = def.companies.find(c => c.id === 'kroger');
+    const special = {
+      yard: { id: 'yard', name: 'Yard Trailer', doors: [], loads: [...(kroger ? kroger.loads.filter(l => /^(Plastic|Stackers) Pallet$/.test(l.id)) : []), { id: BAD, name: BAD }] },
+      reserve: { id: 'reserve', name: 'Reserve Trailer', doors: [], loads: one },
+      recv: { id: 'recv', name: 'RTI – Receiving Door', doors: [], loads: one },
+    };
+    const known = id => special[id] || def.companies.find(c => c.id === id);
+    const doors = {};
+    for (const c of def.companies) for (const d of c.doors) doors[d.d] = { ...d, co: c };
+    const view = {
+      def, companies: def.companies, known, doors,
+      // A company that was removed from the sheet can still have trailers in this report
+      company: id => known(id) || { ...(DEFAULT.companies.find(c => c.id === id) || { id, name: id }), doors: [], loads: [] },
+      loadName(co, id) { const l = view.company(co).loads.find(x => x.id === id); return l ? l.name : id; },
+      doorOwner(d) { const x = doors[d]; return !x ? '' : x.own || (x.to ? `${x.co.name} – ${view.loadName(x.co.id, x.to)}` : x.co.name); },
+      sites: [['salvage', 'Salvage'], ['buckeye', 'Buckeye'], ['300', '300 Site'], ['400', '400 Site'], ['700', '700 Site']].map(([id, name]) => {
+        const hasRecv = def.companies.some(c => c.recv);
+        return { id, name, steps: def.steps[id] && def.steps[id].filter(d => d === 'yard' || (d === 'recv' ? hasRecv : doors[d])) };
+      }),
+    };
+    return view;
+  }
+  const views = new WeakMap();
+  function viewOf(items) {
+    const r = items['meta:layout'], def = r && !r.del && r.v && Array.isArray(r.v.companies) && r.v.steps && Array.isArray(r.v.bad) ? r.v : DEFAULT;
+    if (!views.has(def)) views.set(def, makeView(def));
+    return views.get(def);
+  }
+  // Rows of one company on the sheet: {label, kind, ...}
+  function rowsOf(c) {
+    const plain = c.doors.filter(d => !d.own && !d.to), label = c.label || 'In Door', rows = [];
+    if (c.recv) rows.push({ label: 'In Reciving Door', kind: 'recv' });
+    for (const d of c.doors) if (d.own) rows.push({ label: `${d.own} (${d.d})`, kind: 'door', d: d.d, gray: 1 });
+    if (c.inline && plain.length === 1) rows.push({ label: `${label}(${plain[0].d})`, kind: 'door', d: plain[0].d });
+    else if (plain.length) rows.push({ label, kind: 'doors', list: plain }, { label: 'Trailer Number', kind: 'nums', list: plain });
+    for (const l of c.loads) rows.push({ label: l.name, kind: 'load', load: l.id, gray: l.gray, shade: l.shade, lines: l.lines || 1 });
+    if (c.blank) rows.push({ label: '', kind: 'blank', shade: 1 });
+    return rows;
+  }
 
   /* ---- Data. A report is a flat map: key -> {t: last change, ...}. Deleted records stay with del:true,
      so two phones, or a phone that was offline, can be merged record by record. ----
      door:<d>  {n, empty, type}              e:<id>  {co, cat, n, site, txt}   loaded trailer
      c:<id>    {k, q, site}   a count        x:<id>  {title, n, txt}           note / other
+     meta:layout {v} the sheet, when it was changed
      done:<area> {v}   name:<device> {v}   meta:start {v}   meta:power {v}   meta:finished {v} */
   const live = items => Object.entries(items).filter(([, r]) => !r.del).map(([key, r]) => ({ key, ...r }));
   const byAge = (a, b) => (a.c || a.t) - (b.c || b.t) || (a.key < b.key ? -1 : 1);
@@ -89,16 +101,21 @@
   const carried = items => entries(items).filter(r => CARRY.includes(r.site));
   const val = (items, k) => items[k] && !items[k].del ? items[k].v : undefined;
 
+  const doorRec = (items, d) => { const x = items['door:' + d]; return x && !x.del ? x : null; };
   function loadNumbers(items, co, cat) {
-    const out = entries(items).filter(r => r.cat === cat && (r.co === co || (co === 'kroger' && r.co === 'yard'))).map(r => r.n);
-    const bread = items['door:35'];
-    if (co === 'kroger' && cat === 'BREAD Trys' && bread && !bread.del && !bread.empty) out.unshift(bread.n);
-    return out;
+    const c = viewOf(items).company(co), fromDoors = c.doors.filter(d => d.to === cat && cat).map(d => doorRec(items, d.d)).filter(x => x && !x.empty).map(x => x.n);
+    return [...fromDoors, ...entries(items).filter(r => r.cat === cat && (r.co === co || (co === 'kroger' && r.co === 'yard'))).map(r => r.n)];
   }
-  // What was handwritten in the margin of the paper.
+  // What was handwritten in the margin of the paper. Anything recorded for a door, load or company
+  // that has since been taken off the sheet is written here too, so no trailer goes missing.
   function marginNotes(items) {
+    const V = viewOf(items), hasRow = r => { const c = V.known(r.co); return c && c.loads.some(l => l.id === r.cat) && (r.co !== 'recv' || V.companies.some(x => x.recv)); };
+    const gone = {};
+    for (const r of live(items)) if (r.key.startsWith('c:') && !/^(out|kempty|kfull)(\.|$)/.test(r.k) && !V.known(r.k)) gone[r.k] = (gone[r.k] || 0) + r.q;
     return [
-      ...entries(items).filter(r => r.cat === 'Other').map(r => [company(r.co).name, r.n, 'Loaded ' + r.txt]),
+      ...entries(items).filter(r => !hasRow(r)).map(r => [V.company(r.co).name, r.n, r.cat === 'Other' ? 'Loaded ' + r.txt : r.cat ? 'Loaded ' + r.cat : '']),
+      ...live(items).filter(r => r.key.startsWith('door:') && !r.empty && !V.doors[r.key.slice(5)]).map(r => ['Door ' + r.key.slice(5), r.n]),
+      ...Object.entries(gone).filter(([, q]) => q).map(([k, q]) => [V.company(k).name, 'Empty: ' + q]),
       ...extras(items).map(r => [r.title, r.n, r.txt]),
     ].map(a => a.filter(Boolean));
   }
@@ -137,31 +154,37 @@
   }
 
   function layout(report) {
-    const items = report.items, page = [], over = []; // over = [heading, text] that did not fit on the sheet
-    const totalRows = 2 + SHEET.reduce((s, x) => s + 1 + x.rows.reduce((a, r) => a + ((r[3] || {}).lines || 1), 0), 0) + 1;
-    const R = (H - 2 * Y0) / totalRows;
+    const items = report.items, V = viewOf(items), page = [], over = []; // over = [heading, text] that did not fit on the sheet
+    const SHEET = V.companies.map(c => ({ c, rows: rowsOf(c) }));
+    const totalRows = Math.max(2 + SHEET.reduce((s, x) => s + 1 + x.rows.reduce((a, r) => a + (r.lines || 1), 0), 0) + 1, 40);
+    const R = (H - 2 * Y0) / totalRows, F = Math.min(1, R / 11.4); // more rows: lower rows and smaller letters, still one page
     const rect = (x, y, w, h, fill, stroke) => page.push(['rect', x, y, w, h, fill, stroke]);
     const line = (x1, y1, x2, y2, w = 0.5, c = LINE) => page.push(['line', x1, y1, x2, y2, w, c]);
     const text = (s, x, y, size, max, o = {}) => {
       s = String(s);
       if (!s) return;
+      size *= F;
       while (max && size > 4 && width(s, size, o.b) > max) size -= 0.25;
       page.push(['text', s, x, y + R / 2 + size * 0.36, size, o]);
     };
+    const small = (s, x, yy, size, max) => { while (width(s, size, 1) > max && size > 3) size -= 0.2; page.push(['text', s, x, yy, size, { b: 1, c: INK, a: 'm' }]); };
     const ink = (s, x, y, max, size = 9.5) => text(s, x + max / 2, y, size, max - 3, { b: 1, c: INK, a: 'm' });
     const numbers = (list, y, lines, name) => {
-      const cells = N * lines, per = list.length <= cells ? 1 : 2;
+      // One number in a cell, then two, then four on two small lines; only beyond that a second page
+      const cells = N * lines, per = list.length <= cells ? 1 : list.length <= cells * 2 ? 2 : 4;
       let shown = list;
-      if (list.length > cells * 2) {
-        shown = list.slice(0, cells * 2 - 1).concat('+' + (list.length - cells * 2 + 1) + ' p.2');
+      if (list.length > cells * 4) {
+        shown = list.slice(0, cells * 4 - 1).concat('+' + (list.length - cells * 4 + 1) + ' p.2');
         over.push([name, list.join('   ')]);
       }
       shown.forEach((n, i) => {
-        const w = COL / per, col = i % (N * per), row = Math.floor(i / (N * per));
-        ink(n, X2 + col * w, y + row * R, w, per === 1 ? 9.5 : 7);
+        const cell = Math.floor(i / per), x = X2 + (cell % N) * COL, yy = y + Math.floor(cell / N) * R, w = COL / 2, k = i % per;
+        if (per === 1) ink(n, x, yy, COL);
+        else if (per === 2) ink(n, x + k * w, yy, w, 7);
+        else small(n, x + (k % 2 + 0.5) * w, yy + R * (k < 2 ? 0.44 : 0.92), R * 0.5, w - 2);
       });
     };
-    const doorText = d => { const r = items['door:' + d]; return r && !r.del ? (r.empty ? 'Ø' : r.n) : ''; };
+    const doorText = d => { const r = doorRec(items, d); return r ? (r.empty ? 'Ø' : r.n) : ''; };
 
     // Heading
     let y = Y0;
@@ -174,29 +197,29 @@
     text(stamp(val(items, 'meta:start') || 0) + '  ' + (report.id.endsWith('N') ? 'Night' : 'Day'), X0 + 50, y, 9, 170, { b: 1, c: INK });
     line(X0, y, XR, y); 
     y += R;
-    const top = y, rowY = {};
+    const top = y;
 
     // Right side: the company table
-    for (const sec of SHEET) {
-      rowY[sec.co] = y;
-      if (sec.shade) rect(X2, y, COL * N, R, SHADE);
+    for (const { c, rows } of SHEET) {
+      if (c.shade) rect(X2, y, COL * N, R, SHADE);
       rect(X1, y, LABEL, R, GRAY);
-      text(sec.head, X1 + LABEL / 2, y, 8, LABEL - 4, { a: 'm', b: 1, u: 1 });
-      if (!sec.noCount) {
-        const q = total(items, sec.co);
+      text(c.head || c.name, X1 + LABEL / 2, y, 8, LABEL - 4, { a: 'm', b: 1, u: 1 });
+      if (!c.noCount) {
+        const q = total(items, c.id);
         if (q) ink(q, X2, y, COL, 10.5);
       }
       line(X1, y, XR, y, 1);
       y += R;
-      for (const [label, kind, arg, o = {}] of sec.rows) {
-        const lines = o.lines || 1;
-        if (o.shade) rect(X2, y, COL * N, R, SHADE);
-        if (o.gray) rect(X1, y, LABEL, R, GRAY);
-        text(label, X1 + LABEL / 2, y, 8, LABEL - 4, { a: 'm', b: 1, u: o.gray });
-        if (kind === 'doors') arg.forEach((d, i) => text(`Door(${d})`, X2 + COL * (i + 0.5), y, 7.5, COL - 3, { a: 'm', b: 1 }));
-        if (kind === 'nums') arg.forEach((d, i) => ink(doorText(d), X2 + COL * i, y, COL));
-        if (kind === 'door') { ink(doorText(arg), X2, y, COL); if (doorText(arg) && items['door:' + arg].type) ink(items['door:' + arg].type, X2 + COL, y, COL, 8); }
-        if (kind === 'load') numbers(arg ? loadNumbers(items, arg, '') : loadNumbers(items, sec.co, label), y, lines, sec.head.replace('/Empty', '') + ' – ' + label);
+      for (const row of rows) {
+        const lines = row.lines || 1;
+        if (row.shade) rect(X2, y, COL * N, R * lines, SHADE);
+        if (row.gray) rect(X1, y, LABEL, R, GRAY);
+        text(row.label, X1 + LABEL / 2, y, 8, LABEL - 4, { a: 'm', b: 1, u: row.gray });
+        if (row.kind === 'doors') row.list.forEach((d, i) => text(`Door(${d.d})`, X2 + COL * (i + 0.5), y, 7.5, COL - 3, { a: 'm', b: 1 }));
+        if (row.kind === 'nums') row.list.forEach((d, i) => ink(doorText(d.d), X2 + COL * i, y, COL));
+        if (row.kind === 'door') { ink(doorText(row.d), X2, y, COL); if (doorText(row.d) && items['door:' + row.d].type) ink(items['door:' + row.d].type, X2 + COL, y, COL, 8); }
+        if (row.kind === 'load') numbers(loadNumbers(items, c.id, row.load), y, lines, c.name + ' – ' + row.label);
+        if (row.kind === 'recv') numbers(loadNumbers(items, 'recv', ''), y, 1, 'RTI – ' + row.label);
         for (let i = 0; i < lines; i++, y += R) line(X1, y, XR, y);
       }
     }
@@ -205,51 +228,57 @@
     for (let i = 0; i <= N; i++) line(X2 + COL * i, top, X2 + COL * i, bottom);
     line(X1, top, X1, bottom, 1);
     line(XR, Y0, XR, bottom); line(X0, Y0, XR, Y0);
-    const bad = loadNumbers(items, 'yard', 'Bad Plastic pallets');
+    const bad = loadNumbers(items, 'yard', BAD);
     if (bad.length) { // written below the table on the paper, not a printed row
       text('Bad Plastic pallets', X1 + LABEL / 2, bottom, 9, LABEL - 4, { a: 'm', b: 1, c: INK });
       numbers(bad, bottom, 1, 'Bad Plastic pallets');
     }
 
-    // Left side: totals, power outage, reserve
+    // Left side: totals, power outage, reserve. Counted in rows from the top, whatever the companies are
+    const Y = n => top + n * R;
     const L = X0 + 3, put = (label, v, yy) => { text(label, L, yy, 8, 40, { b: 1 }); if (v !== '') text(v, X0 + 48, yy, 10.5, 34, { b: 1, c: INK }); line(X0, yy + R, X1, yy + R); };
     const bar = (label, yy) => { rect(X0, yy, LEFT, R, GRAY); text(label, L, yy, 8, LEFT - 6, { b: 1, c: '#fff' }); };
     const group = (title, k, yy) => {
       const m = total(items, k + '.multi'), d = total(items, k + '.dry'), any = counts(items, k + '.multi').length + counts(items, k + '.dry').length;
       bar(title, yy); put('Multi:', any ? m : '', yy + R); put('Dry:', any ? d : '', yy + 2 * R); put('Totlal:', any ? m + d : '', yy + 3 * R);
     };
-    group('Salvage Full', 'kfull', rowY.city);
-    group('Empty/Clean', 'kempty', rowY.rti);
-    bar('Out Career', rowY.steppy);
-    put('Empty:', counts(items, 'out').length ? total(items, 'out') : '', rowY.steppy + R);
-    line(X0, rowY.steppy + 3 * R, X1, rowY.steppy + 3 * R);
-    bar('**Power Outage', rowY.jb);
-    const fill = (lines, yy, rows, name, all) => {
+    group('Salvage Full', 'kfull', Y(0));
+    group('Empty/Clean', 'kempty', Y(4));
+    bar('Out Career', Y(8));
+    put('Empty:', counts(items, 'out').length ? total(items, 'out') : '', Y(9));
+    line(X0, Y(11), X1, Y(11));
+    bar('**Power Outage', Y(12));
+    const fill = (lines, yy, rows, name, all, size = 8.5) => {
       for (let i = 1; i <= rows; i++) line(X0, yy + i * R, X1, yy + i * R);
       const cut = lines.length > rows;
-      lines.slice(0, cut ? rows - 1 : rows).forEach((s, i) => text(s, L, yy + i * R, 8.5, LEFT - 6, { b: 1, c: INK }));
+      lines.slice(0, cut ? rows - 1 : rows).forEach((s, i) => text(s, L, yy + i * R, size, LEFT - 6, { b: 1, c: INK }));
       if (cut) { text('… p.2', L, yy + (rows - 1) * R, 8, 0, { b: 1, c: INK }); over.push([name, all]); }
     };
     const power = val(items, 'meta:power') || '';
-    fill(power ? wrap(power, 8.5, LEFT - 6) : [], rowY.jb + R, 4, 'Power Outage', power);
+    let ps = 8.5; while (power && ps > 5 && wrap(power, ps * F, LEFT - 6).length > 4) ps -= 0.5;
+    fill(power ? wrap(power, ps * F, LEFT - 6) : [], Y(13), 4, 'Power Outage', power, ps);
     const reserve = loadNumbers(items, 'reserve', '');
-    text('reserve trailer count', L, rowY.rcs, 7.5, 64, { b: 1 });
-    if (reserve.length) text(reserve.length, X1 - 10, rowY.rcs, 9.5, 14, { b: 1, c: INK, a: 'm' });
-    line(X0, rowY.rcs, X1, rowY.rcs, 1); line(X0, rowY.rcs + R, X1, rowY.rcs + R);
-    const pairs = [];
-    for (let i = 0; i < reserve.length; i += reserve.length > 7 ? 2 : 1) pairs.push(reserve.slice(i, i + (reserve.length > 7 ? 2 : 1)).join('  '));
-    fill(pairs, rowY.rcs + R, 7, 'Reserve trailers', reserve.join('   '));
-    line(X0, Y0, X0, rowY.glm);
+    text('reserve trailer count', L, Y(17), 7.5, 64, { b: 1 });
+    if (reserve.length) text(reserve.length, X1 - 10, Y(17), 9.5, 14, { b: 1, c: INK, a: 'm' });
+    line(X0, Y(17), X1, Y(17), 1); line(X0, Y(18), X1, Y(18));
+    const pairs = [], each = Math.min(4, Math.max(1, Math.ceil(reserve.length / 7)));
+    for (let i = 0; i < reserve.length; i += each) pairs.push(reserve.slice(i, i + each).join('  '));
+    fill(pairs, Y(18), 7, 'Reserve trailers', reserve.join('   '));
+    line(X0, Y0, X0, Y(25));
 
-    // Margin notes, each circled as on the paper
-    let ny = rowY.glm + 5, spill = false;
-    for (const note of marginNotes(items)) {
-      const ls = note.flatMap(s => wrap(s, 8, LEFT - 12)), h = ls.length * 9.5 + 6;
-      if (spill || ny + h > H - Y0) { spill = true; over.push([note[0], note.slice(1).join(' – ') || note[0]]); continue; }
+    // Margin notes, each circled as on the paper; many notes are written smaller to stay on the page
+    const notes = marginNotes(items), room = H - Y0 - Y(25) - 5;
+    let ns = 8, spill = false, ny = Y(25) + 5;
+    const lay = () => notes.map(n => n.flatMap(s => wrap(s, ns, LEFT - 12)));
+    const high = n => n.length * ns * 1.19 + ns * 0.75;
+    while (ns > 5 && lay().reduce((sum, n) => sum + high(n) + 5, 0) > room) ns -= 0.5;
+    lay().forEach((ls, k) => {
+      const note = notes[k], h = high(ls);
+      if (spill || ny + h > H - Y0) { spill = true; over.push([note[0], note.slice(1).join(' – ') || note[0]]); return; }
       page.push(['round', X0, ny, LEFT - 5, h]);
-      ls.forEach((s, i) => page.push(['text', s, X0 + (LEFT - 5) / 2, ny + 10.5 + i * 9.5, 8, { b: 1, c: INK, a: 'm' }]));
+      ls.forEach((s, i) => page.push(['text', s, X0 + (LEFT - 5) / 2, ny + ns * (1.31 + i * 1.19), ns, { b: 1, c: INK, a: 'm' }]));
       ny += h + 5;
-    }
+    });
 
     // Whatever did not fit continues on the next page(s)
     const pages = [page];
@@ -268,7 +297,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const r2 = n => Math.round(n * 100) / 100;
   function toSVG(report) {
-    return layout(report).map(ops => `<svg class="sheet" viewBox="0 0 ${W} ${H}" direction="ltr" font-family="Arial, Helvetica, sans-serif" role="img" aria-label="Kroger GLRDC Yard Report"><rect width="${W}" height="${H}" fill="#fff"/>` + ops.map(o => {
+    return layout(report).map(ops => `<svg class="sheet" viewBox="12 12 ${W - 24} ${H - 24}" direction="ltr" font-family="Arial, Helvetica, sans-serif" role="img" aria-label="Kroger GLRDC Yard Report"><rect width="${W}" height="${H}" fill="#fff"/>` + ops.map(o => {
       if (o[0] === 'rect') return `<rect x="${r2(o[1])}" y="${r2(o[2])}" width="${r2(o[3])}" height="${r2(o[4])}" fill="${o[5]}"/>`;
       if (o[0] === 'round') return `<rect x="${r2(o[1])}" y="${r2(o[2])}" width="${r2(o[3])}" height="${r2(o[4])}" rx="9" fill="none" stroke="${INK}"/>`;
       if (o[0] === 'line') return `<line x1="${r2(o[1])}" y1="${r2(o[2])}" x2="${r2(o[3])}" y2="${r2(o[4])}" stroke="${o[6]}" stroke-width="${o[5]}"/>`;
@@ -317,5 +346,5 @@
     return new Blob(parts, { type: 'application/pdf' });
   }
 
-  root.Sheet = { COMPANIES, SITES, LISTS, BAD_TRAILERS, SHEET, DOORS, CARRY, company, doorOwner, live, merge, entries, counts, total, extras, carried, val, loadNumbers, marginNotes, stamp, layout, toSVG, toPDF, esc };
+  root.Sheet = { DEFAULT, LISTS, BAD, MAX_DOORS, CARRY, viewOf, rowsOf, live, merge, entries, counts, total, extras, carried, val, loadNumbers, marginNotes, stamp, layout, toSVG, toPDF, esc };
 })(globalThis);

@@ -33,6 +33,11 @@ const TEXT = {
   reset: ['إعادة ضبط', 'Reset'], resetPick: ['شو بدك تمسح؟', 'What do you want to clear?'], resetAll: ['كل إدخالات هذا الشفت', 'Everything in this shift'], resetWipe: ['مسح كل التقارير والبدء من جديد', 'Delete all reports and start over'],
   resetSure: ['سيتم المسح ولا يمكن التراجع:', 'This will be cleared and cannot be undone:'], resetYes: ['نعم، امسح', 'Yes, clear it'], resetKeep: ['التريلات المقترحة من الشفت السابق تبقى.', 'Trailers offered from the last shift stay.'], resetWarn: ['يشمل كل الشفتات المحفوظة على هذا الجهاز.', 'This includes every shift saved on this device.'], resetDone: ['تم المسح', 'Cleared'],
   finBanner: ['هذا التقرير مكتمل.', 'This report is finished.'], prevDay: ['اليوم السابق', 'Previous day'], nextDay: ['اليوم التالي', 'Next day'],
+  editSheet: ['تعديل الشيت والأبواب', 'Edit sheet and doors'], editHelp: ['التعديل يطبّق على هذا الشفت والشفتات القادمة ولكل الأجهزة. التقارير القديمة تبقى كما هي.', 'Changes apply to this shift, the next ones, and every phone. Old reports stay as they were.'],
+  companies: ['الشركات', 'Companies'], addCo: ['+ إضافة شركة', '+ Add company'], coHead: ['العنوان على الورقة', 'Title on the sheet'], doorsH: ['الأبواب', 'Doors'], addDoor: ['+ إضافة باب', '+ Add door'], loadsH: ['صفوف الحمولات', 'Load rows'], addLoad: ['+ إضافة صف', '+ Add row'],
+  doorNo: ['رقم الباب', 'Door number'], area: ['المنطقة', 'Area'], printIn: ['يُطبع في', 'Printed in'], loadName: ['اسم الصف', 'Row name'], up: ['↑ لفوق', '↑ Move up'], down: ['↓ لتحت', '↓ Move down'], badList: ['تريلات Bad Plastic الثابتة', 'Permanent Bad Plastic trailers'], badHelp: ['رقم بكل سطر', 'One number per line'],
+  defaults: ['استرجاع الشيت الأصلي', 'Restore the original sheet'], sure: ['اضغط مرة ثانية للتأكيد', 'Press again to confirm'], sureHelp: ['أي شيء مسجّل عليه بهذا الشفت ينتقل إلى هامش الورقة.', 'Anything recorded on it in this shift moves to the margin of the sheet.'],
+  doorTaken: ['الباب موجود عند', 'That door already belongs to'], doorBad: ['اكتب رقم باب صحيح', 'Enter a door number'], doorMax: ['الورقة تتسع لـ 8 أبواب لكل شركة', 'The sheet holds 8 doors for each company'], nameBad: ['اكتب الاسم', 'Enter the name'], pickArea: ['اختر المنطقة', 'Choose the area'],
   offline: ['بدون اتصال – محفوظ على الجهاز', 'Offline – saved on this phone'], shiftOver: ['هذا تقرير شفت سابق. بدك تبدأ شفت جديد؟', 'This report is from an earlier shift. Start a new one?'], none: ['لا يوجد', 'None yet'],
   full: ['ذاكرة الجهاز ممتلئة، لم يتم الحفظ', 'This phone’s storage is full, not saved'], loadFail: ['تعذّر فتح التقرير', 'The report could not be opened'], trailers: ['تريلا', 'trailers'], finished: ['مكتمل', 'finished'], unfinished: ['غير مكتمل', 'not finished'], noFile: ['تعذّر حفظ الملف', 'The file could not be saved'],
 };
@@ -69,6 +74,33 @@ function put(key, rec) { // every change goes through here
   edits++; queueSync();
 }
 const remove = key => put(key, { del: true });
+
+/* ---- Changes to the sheet. They live in the report (meta:layout) and the next shift takes over the newest ---- */
+function adoptLayout() {
+  const mine = items['meta:layout'];
+  let best = mine;
+  for (const r of [store.get('layout', null), prev && prev.items['meta:layout']]) if (r && r.v && (!best || r.t > best.t)) best = r;
+  if (!best) return;
+  store.set('layout', best);
+  if (best === mine) return;
+  items['meta:layout'] = best;
+  if (id) { store.set('r.' + id, items); edits++; queueSync(); }
+}
+function changeLayout(work) {
+  const def = JSON.parse(JSON.stringify(L().def)), old = items['meta:layout'], out = work(def) || def;
+  items['meta:layout'] = { v: out, t: Math.max(Date.now(), old ? old.t + 1 : 0) };
+  store.set('layout', items['meta:layout']);
+  if (id) { if (!store.set('r.' + id, items)) toast(t('full')); edits++; queueSync(); }
+}
+// A new door goes after the nearest smaller number of its area, so the walk keeps its order
+function placeDoor(def, d, site) {
+  for (const k in def.steps) def.steps[k] = def.steps[k].filter(x => x !== d);
+  if (!site) return;
+  const list = def.steps[site]; let at = 0, best = -1;
+  list.forEach((x, i) => { if (+x < +d && +x > best) { best = +x; at = i + 1; } });
+  while (S.LISTS.includes(list[at])) at++;
+  list.splice(at, 0, d);
+}
 
 /* ---- Shift: 5:00 to 17:00 is day; a night report belongs to the date it began ---- */
 const pad2 = n => String(n).padStart(2, '0');
@@ -110,6 +142,7 @@ async function doSync() {
     prev = r.prev || localPrev();
     const changed = S.merge(items, r.items);
     if (changed) store.set('r.' + id, items);
+    adoptLayout();
     if (edits !== before) queueSync(); // typed while this was on its way
     if (changed || prevChanged || !wasOnline) softRender();
     await flushOutbox();
@@ -156,7 +189,9 @@ let toastTimer;
 function toast(s, ms = 2200) { const el = document.getElementById('toast'); el.textContent = s; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), ms); }
 
 /* ---- Lookups ---- */
-const siteOf = s => S.SITES.find(x => x.id === s);
+const L = () => S.viewOf(items); // the sheet in use: companies, doors, loads
+const asks = d => !!(L().doors[d] || {}).ask;
+const siteOf = s => L().sites.find(x => x.id === s);
 const siteName = s => s === 'yard' ? '400 Site – Yard' : s === 'recv' ? '400 Site' : s === 'reserve' ? 'Reserve' : siteOf(s) ? siteOf(s).name : '';
 const doorName = d => `${t('door')} ${d}`;
 const doorRec = d => { const r = items['door:' + d]; return r && !r.del ? r : null; };
@@ -164,7 +199,7 @@ const done = s => !!S.val(items, 'done:' + s);
 function whereIs(n, except) {
   for (const r of S.live(items)) if (r.n === n && r.key !== except) {
     if (r.key.startsWith('door:')) return doorName(r.key.slice(5));
-    if (r.key.startsWith('e:')) return `${siteName(r.site)} – ${S.company(r.co).name}`;
+    if (r.key.startsWith('e:')) return `${siteName(r.site)} – ${L().company(r.co).name}`;
   }
   return '';
 }
@@ -172,20 +207,20 @@ const prevEntries = () => prev ? S.carried(prev.items) : [];
 // What to offer on a list: last shift's trailers, and in the yard also the permanent ones.
 function offered(co) {
   const old = prevEntries().filter(r => r.co === co), known = new Set(old.map(r => r.n));
-  return co !== 'yard' ? old : [...S.BAD_TRAILERS.filter(n => !known.has(n)).map(n => ({ key: 'fix:' + n, co, cat: 'Bad Plastic pallets', n, site: 'yard' })), ...old];
+  return co !== 'yard' ? old : [...L().def.bad.filter(n => !known.has(n)).map(n => ({ key: 'fix:' + n, co, cat: S.BAD, n, site: 'yard' })), ...old];
 }
 const hereNow = n => entriesNow().some(r => r.n === n);
 const entriesNow = () => S.live(items).filter(r => r.key.startsWith('e:') || r.key.startsWith('door:'));
 const unconfirmed = () => prevEntries().filter(r => !hereNow(r.n));
 const coEntries = (co, site) => S.entries(items).filter(r => r.co === co && r.site === site);
-const label = r => r.cat === 'Other' ? r.txt : r.cat;
+const label = r => r.cat === 'Other' ? r.txt : L().loadName(r.co, r.cat);
 
 /* ---- Pieces of a screen ---- */
 const btn = (a, text, cls = '', x = '') => `<button type="button" data-a="${a}" data-x="${esc(x)}" class="${cls}">${text}</button>`;
 const head = (title, sub = '') => `<header>${stack.length > 1 ? btn('back', cfg.lang === 'ar' ? '→' : '←', '', '').replace('<button', `<button aria-label="${t('back')}"`) : ''}<h1><bdi>${esc(title)}</bdi>${sub ? `<small><bdi>${esc(sub)}</bdi></small>` : ''}</h1>${nav().v !== 'home' ? btn('home', t('home')) : btn('lang', cfg.lang === 'ar' ? 'English' : 'العربية')}</header>${cfg.api && !online ? `<div class="note">${t('offline')}</div>` : ''}`;
 function quick() {
   const kc = k => S.total(items, k + '.multi') + S.total(items, k + '.dry');
-  const co = S.COMPANIES.reduce((s, c) => s + S.total(items, c.id), 0);
+  const co = L().companies.reduce((s, c) => s + S.total(items, c.id), 0);
   return `<nav class="quick">${[['kempty', kc('kempty')], ['kfull', kc('kfull')], ['out', S.total(items, 'out')], ['empty', co], ['more', '+']].map(([k, n]) => btn('quick', `<b class="num">${n}</b>${t(k)}`, '', k)).join('')}</nav>`;
 }
 // The number pad is part of the page, so digits are always ready and the phone keyboard never opens here.
@@ -195,17 +230,18 @@ function pad(hint, enter, acts = '', cls = 'primary') {
   <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => btn('key', k, '', k)).join('')}${btn('key', '⌫', '', 'back').replace('<button', `<button aria-label="${t('del')}"`)}${btn('key', 0, '', 0)}${btn('enter', enter, cls)}</div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 }
 const selAct = () => (nav().sel || []).length ? btn('addSel', `${t('addSel')} (${nav().sel.length})`, 'primary') : '';
+const delBtn = (a, n) => `<p style="margin-top:14px">${btn(a, t(n.sure ? 'sure' : 'del'), 'danger wide')}</p>${n.sure ? `<p class="mute" style="margin-top:6px">${t('sureHelp')}</p>` : ''}`;
 const editActs = () => btn('del', t('del'), 'danger') + btn('cancelEdit', t('cancel'));
 
 function loadBody(n) { // adding loaded trailers: last shift's list, kind of load, what is recorded
-  const c = S.company(n.co), at = loadSite(n), mine = coEntries(n.co, at), old = offered(n.co), seen = new Set();
+  const c = L().company(n.co), at = loadSite(n), mine = coEntries(n.co, at), old = offered(n.co), seen = new Set();
   const chip = r => { if (seen.has(r.n)) return ''; seen.add(r.n); const got = hereNow(r.n); return btn(got ? 'noop' : 'sel', `<span class="num">${esc(r.n)}</span>${label(r) ? `<small>${esc(label(r))}</small>` : ''}`, got ? 'got' : (n.sel || []).includes(r.key) ? 'on' : '', r.key).replace('<button', `<button aria-pressed="${got || (n.sel || []).includes(r.key)}"`); };
   const here = old.filter(r => r.site === at).map(chip).join(''), away = old.filter(r => r.site !== at).map(chip).join('');
-  const badLeft = old.filter(r => r.cat === 'Bad Plastic pallets' && !hereNow(r.n) && !(n.sel || []).includes(r.key)).length && n.co === 'yard';
-  const cats = c.cats[0] ? [...c.cats, 'Other'] : [];
+  const badLeft = old.filter(r => r.cat === S.BAD && !hereNow(r.n) && !(n.sel || []).includes(r.key)).length && n.co === 'yard';
+  const cats = ['reserve', 'recv'].includes(n.co) ? [] : [...c.loads, { id: 'Other', name: t('otherLoad') }];
   return (n.co === 'recv' ? `<h2>${t('recvAsk')}</h2><p class="mute">${t('recvHelp')}</p>` : '')
     + (here ? `<h2>${t(n.co === 'yard' ? 'badHead' : 'prevHead')}</h2>${badLeft ? `<p style="margin-bottom:10px">${btn('allBad', t('allBad'), 'primary wide')}</p>` : ''}<div class="chips">${here}</div>` : '') + (away ? `<h2>${t('prevElse')}</h2><div class="chips">${away}</div>` : '')
-    + (cats.length ? `<h2>${t('load')}</h2><div class="chips">${cats.map(k => btn('cat', esc(k === 'Other' ? t('otherLoad') : k), n.cat === k ? 'on' : '', k)).join('')}</div>` : '')
+    + (cats.length ? `<h2>${t('load')}</h2><div class="chips">${cats.map(k => btn('cat', esc(k.name), n.cat === k.id ? 'on' : '', k.id)).join('')}</div>` : '')
     + (n.cat === 'Other' ? `<label for="txt">${t('whatLoad')}</label><input id="txt" data-f="txt" value="${esc(n.txt || '')}" autocomplete="off">` : '')
     + (mine.length ? `<h2>${t('recorded')} (${mine.length})</h2><div class="chips">${mine.map(r => btn('edit', `<span class="num">${esc(r.n)}</span>${label(r) ? `<small>${esc(label(r))}</small>` : ''}`, n.edit === r.key ? 'on' : '', r.key)).join('')}</div>` : '');
 }
@@ -229,7 +265,7 @@ const VIEWS = {
   home() {
     const left = unconfirmed();
     return head(t('title'), `${cfg.name} · ${idText(id)}`) + quick() + (id < shiftNow() || S.val(items, 'meta:finished') ? `<div class="note">${t(S.val(items, 'meta:finished') ? 'finBanner' : 'shiftOver')}<br>${btn('toStart', t('newShift'))}</div>` : '')
-    + `<div class="body"><h2>${t('pick')}</h2><ol class="stops">${S.SITES.map(s => {
+    + `<div class="body"><h2>${t('pick')}</h2><ol class="stops">${L().sites.map(s => {
       const got = s.steps ? s.steps.filter(d => doorRec(d)).length : S.entries(items).filter(r => r.site === s.id).length;
       const old = left.filter(r => r.site === s.id || (s.id === '400' && r.site === 'yard')).length, yard = s.id === '400' ? S.entries(items).filter(r => r.site === 'yard').length : 0;
       const sub = [s.steps ? `${got}/${s.steps.filter(d => !S.LISTS.includes(d)).length} ${t('door')}` : got ? `${got} ${t('trailers')}` : '', yard ? `${yard} Yard` : '', old ? `${old} ${t('prevLeft')}` : ''].filter(Boolean).join(' · ');
@@ -242,28 +278,29 @@ const VIEWS = {
   },
   step(n) {
     const site = siteOf(n.site), d = site.steps[n.i];
+    if (d === undefined || (n.list || '') !== (S.LISTS.includes(d) ? d : '')) return site.steps.length ? (stack[stack.length - 1] = stepNav(n.site, 0), VIEWS[nav().v](nav())) : head(site.name) + quick() + `<div class="body">${t('none')}</div>`;
     const strip = `<div class="strip">${site.steps.map((x, i) => btn('jump', x === 'yard' ? 'Yard' : x === 'recv' ? 'RTI' : x, (i === n.i ? 'on ' : '') + ((S.LISTS.includes(x) ? S.entries(items).some(r => r.site === x) : doorRec(x)) ? 'has' : ''), i)).join('')}</div>`;
     if (n.list) return head(d === 'yard' ? 'Yard Trailer' : 'RTI', `${site.name} · ${coEntries(d, d).length} ${t('recorded')}`) + quick() + strip + `<div class="body">${loadBody(n)}</div>` + pad(t('trailer'), n.edit ? t('save') : t('add'), n.edit ? editActs() : selAct() + btn('nextStep', t('next'), 'go'));
-    const who = d === 33 ? `<h2>${t('who33')}</h2><div class="seg">${['Kroger', 'RTI', 'Other'].map(k => btn('type', k === 'Other' ? t('other') : k, n.type === k ? 'on' : '', k)).join('')}</div>${n.type === 'Other' ? `<label for="txt">${t('coName')}</label><input id="txt" data-f="txt" value="${esc(n.txt || '')}" autocomplete="off">` : ''}` : '';
-    return head(site.name, `${n.i + 1} / ${site.steps.length}`) + quick() + strip + `<div class="body"><div class="door"><b class="num">${d}</b><span>${esc(S.doorOwner(d))}</span>${doorRec(d) && doorRec(d).empty ? `<p class="mute">${t('noTrailer')}</p>` : ''}</div>${who}</div>`
+    const who = asks(d) ? `<h2>${t('who33')}</h2><div class="seg">${['Kroger', 'RTI', 'Other'].map(k => btn('type', k === 'Other' ? t('other') : k, n.type === k ? 'on' : '', k)).join('')}</div>${n.type === 'Other' ? `<label for="txt">${t('coName')}</label><input id="txt" data-f="txt" value="${esc(n.txt || '')}" autocomplete="off">` : ''}` : '';
+    return head(site.name, `${n.i + 1} / ${site.steps.length}`) + quick() + strip + `<div class="body"><div class="door"><b class="num">${d}</b><span>${esc(L().doorOwner(d))}</span>${doorRec(d) && doorRec(d).empty ? `<p class="mute">${t('noTrailer')}</p>` : ''}</div>${who}</div>`
       + pad(t('trailer'), n.draft ? t('next') : t('skip'), btn('noTrailer', t('noTrailer')) + (doorRec(d) ? btn('clearDoor', t('del'), 'danger') : ''), 'go');
   },
   site(n) {
     const left = unconfirmed();
-    return head(siteName(n.site)) + quick() + `<div class="body"><div class="list">${S.COMPANIES.map(c => {
+    return head(siteName(n.site)) + quick() + `<div class="body"><div class="list">${L().companies.map(c => {
       const got = coEntries(c.id, n.site).length, old = left.filter(r => r.co === c.id && r.site === n.site).length;
       return btn('co', `<span>${esc(c.name)}</span><small>${got ? `${got} ${t('recorded')}` : ''}${got && old ? '<br>' : ''}${old ? `<span class="hot">${old} ${t('prevLeft')}</span>` : ''}</small>`, '', c.id);
     }).join('')}</div><p style="margin-top:14px">${btn('siteDone', t('areaDone'), 'go wide')}</p></div>`;
   },
   load(n) {
-    return head(S.company(n.co).name, `${siteName(n.site)} · ${coEntries(n.co, n.site).length} ${t('recorded')}`) + quick() + `<div class="body">${loadBody(n)}</div>` + pad(t('trailer'), n.edit ? t('save') : t('add'), n.edit ? editActs() : selAct() + btn('finishLoad', t('finish'), 'go'));
+    return head(L().company(n.co).name, `${siteName(n.site)} · ${coEntries(n.co, n.site).length} ${t('recorded')}`) + quick() + `<div class="body">${loadBody(n)}</div>` + pad(t('trailer'), n.edit ? t('save') : t('add'), n.edit ? editActs() : selAct() + btn('finishLoad', t('finish'), 'go'));
   },
   empties(n) {
-    return head(t('empty'), siteName(n.site)) + (n.flow ? quick() : '') + `<div class="body"><div class="list">${S.COMPANIES.filter(c => !c.noEmpty).map(c => btn('countCo', `<span>${esc(c.name)}</span><small class="num" style="font-size:19px">${S.total(items, c.id) || ''}</small>`, '', c.id)).join('')}</div><p style="margin-top:14px">${btn('emptyDone', t('finish'), 'go wide')}</p></div>`;
+    return head(t('empty'), siteName(n.site)) + (n.flow ? quick() : '') + `<div class="body"><div class="list">${L().companies.filter(c => !c.noCount).map(c => btn('countCo', `<span>${esc(c.name)}</span><small class="num" style="font-size:19px">${S.total(items, c.id) || ''}</small>`, '', c.id)).join('')}</div><p style="margin-top:14px">${btn('emptyDone', t('finish'), 'go wide')}</p></div>`;
   },
   count(n) {
     const [g, sub] = n.k.split('.');
-    const title = g === 'out' ? 'Out Carrier' : sub ? (g === 'kempty' ? 'Kroger Empty' : 'Kroger Salvage') : S.company(n.k).name + ' – Empty';
+    const title = g === 'out' ? 'Out Carrier' : sub ? (g === 'kempty' ? 'Kroger Empty' : 'Kroger Salvage') : L().company(n.k).name + ' – Empty';
     return head(title, siteName(n.site)) + `<div class="body">${sub ? `<div class="seg">${[['multi', 'Multi'], ['dry', 'Dry Van']].map(([k, x]) => btn('kind', `${x} (${S.total(items, g + '.' + k)})`, sub === k ? 'on' : '', g + '.' + k)).join('')}</div>` : ''}${countBody(n)}</div>` + pad(t('howMany'), n.edit ? t('save') : t('add'), n.edit ? editActs() : btn('finishCount', t('finish'), 'go'));
   },
   more() {
@@ -279,9 +316,9 @@ const VIEWS = {
   },
   power(n) { return head(t('power')) + `<div class="body"><label for="txt">${t('noteText')}</label><textarea id="txt" data-f="txt">${esc(n.txt || '')}</textarea><p style="margin-top:14px">${btn('savePower', t('save'), 'go wide')}</p></div>`; },
   review() {
-    const miss = S.SITES.filter(s => !done(s.id)), left = unconfirmed();
+    const miss = L().sites.filter(s => !done(s.id)), left = unconfirmed();
     return head(t('review')) + `<div class="body">${cfg.api && !cfg.emails.length ? `<p style="margin-bottom:16px">${btn('settings', t('noAddr'), 'primary wide')}</p>` : ''}${miss.length ? `<h2>${t('missing')}</h2><div class="chips">${miss.map(s => btn('site', `<bdi>${s.name}</bdi>`, '', s.id)).join('')}</div>` : ''}
-    ${left.length ? `<h2>${t('unconf')} (${left.length})</h2><p class="mute">${t('unconfHelp')}</p>${left.map(r => `<div class="row"><b class="num">${esc(r.n)}</b><span class="mute">${esc([S.company(r.co).name, label(r), siteName(r.site)].filter(Boolean).join(' – '))}</span></div>`).join('')}` : ''}
+    ${left.length ? `<h2>${t('unconf')} (${left.length})</h2><p class="mute">${t('unconfHelp')}</p>${left.map(r => `<div class="row"><b class="num">${esc(r.n)}</b><span class="mute">${esc([L().company(r.co).name, label(r), siteName(r.site)].filter(Boolean).join(' – '))}</span></div>`).join('')}` : ''}
     ${!miss.length && !left.length ? `<h2>${t('allGood')}</h2>` : ''}<p style="margin-top:18px">${btn('finishNow', t(cfg.api && cfg.auto && cfg.emails.length ? 'finishNow' : 'finishOnly'), 'go wide big')}</p></div>`;
   },
   report(n) {
@@ -294,14 +331,41 @@ const VIEWS = {
   reset(n) {
     const names = { all: t('resetAll'), wipe: t('resetWipe') }, name = x => names[x] || siteName(x);
     if (n.ask) return head(t('reset')) + `<div class="body"><h2>${t('resetSure')}</h2><p style="font-size:24px;font-weight:750;margin:6px 0 10px"><bdi>${esc(name(n.ask))}</bdi></p><p class="mute">${t(n.ask === 'wipe' ? 'resetWarn' : 'resetKeep')}</p><div class="acts" style="margin-top:20px">${btn('back', t('cancel'))}${btn('resetYes', t('resetYes'), 'danger')}</div></div>`;
-    return head(t('reset'), idText(id)) + `<div class="body"><h2>${t('resetPick')}</h2><div class="list">${S.SITES.map(s => btn('askReset', `<bdi>${s.name}</bdi>`, '', s.id)).join('')}${btn('askReset', t('resetAll'), 'danger', 'all')}${cfg.api ? '' : btn('askReset', t('resetWipe'), 'danger', 'wipe')}</div></div>`;
+    return head(t('reset'), idText(id)) + `<div class="body"><h2>${t('resetPick')}</h2><div class="list">${L().sites.map(s => btn('askReset', `<bdi>${s.name}</bdi>`, '', s.id)).join('')}${btn('askReset', t('resetAll'), 'danger', 'all')}${cfg.api ? '' : btn('askReset', t('resetWipe'), 'danger', 'wipe')}</div></div>`;
   },
+  edit() {
+    const doors = c => c.doors.map(d => d.d).join(', ');
+    return head(t('editSheet')) + `<div class="body"><p class="mute" style="margin-bottom:12px">${t('editHelp')}</p><h2>${t('companies')}</h2><div class="list">${L().companies.map(c => btn('editCo', `<span>${esc(c.name)}</span><small class="num">${esc(doors(c))}</small>`, '', c.id)).join('')}${btn('addCo', t('addCo'), 'primary')}</div>
+    <h2>${t('more')}</h2><div class="list">${btn('editBad', `<span>${t('badList')}</span><small>${L().def.bad.length}</small>`)}${id ? btn('preview', t('preview')) : ''}${btn('defaults', nav().sure ? t('sure') : t('defaults'), 'danger')}</div></div>`;
+  },
+  editCo(n) {
+    const c = n.co && L().known(n.co);
+    if (n.co && !c) return head(t('companies')) + `<div class="body">${t('none')}</div>`;
+    return head(c ? c.name : t('addCo')) + `<div class="body"><label for="name2">${t('coName')}</label><input id="name2" data-f="name2" value="${esc(n.name2 ?? (c ? c.name : ''))}" autocomplete="off">
+    <label for="head">${t('coHead')}</label><input id="head" data-f="head" value="${esc(n.head ?? (c ? c.head : ''))}" placeholder="${c && c.noCount ? '' : '…/Empty'}" autocomplete="off"><p style="margin-top:12px">${btn('saveCo', t('save'), 'go wide')}</p>
+    ${c ? `<h2 style="font-size:18px;margin:24px 0 8px">${t('doorsH')}</h2><div class="chips">${c.doors.map(d => btn('editDoor', `<span class="num">${d.d}</span><small><bdi>${esc(siteName(d.site))}</bdi></small>`, '', d.d)).join('')}${btn('editDoor', t('addDoor'), 'primary', '')}</div>
+    <h2 style="font-size:18px;margin:24px 0 8px">${t('loadsH')}</h2><div class="list">${c.loads.map(l => btn('editLoad', esc(l.name), '', l.id)).join('')}${btn('editLoad', t('addLoad'), 'primary', '')}</div>
+    <div class="two" style="margin-top:24px">${btn('moveCo', t('up'), '', -1)}${btn('moveCo', t('down'), '', 1)}</div>${delBtn('delCo', n)}` : ''}</div>`;
+  },
+  editDoor(n) {
+    const c = L().company(n.co), d = c.doors.find(x => x.d === n.d);
+    return head(n.d ? `${t('door')} ${n.d}` : t('addDoor'), c.name) + `<div class="body"><label for="num2">${t('doorNo')}</label><input id="num2" data-f="num2" class="num" inputmode="numeric" pattern="[0-9]*" value="${esc(n.num2 || '')}" autocomplete="off">
+    <label>${t('area')}</label><div class="seg">${Object.keys(L().def.steps).sort((a, b) => a === 'salvage' ? -1 : b === 'salvage' ? 1 : a - b).map(k => btn('pickSite', `<bdi>${siteName(k)}</bdi>`, n.at === k ? 'on' : '', k)).join('')}</div>
+    ${c.loads.length && !(d && d.own) ? `<label>${t('printIn')}</label><div class="chips">${[{ id: '', name: c.label || 'In Door' }, ...c.loads].map(l => btn('pickTo', esc(l.name), (n.to || '') === l.id ? 'on' : '', l.id)).join('')}</div>` : ''}
+    <p style="margin-top:18px">${btn('saveDoor', t('save'), 'go wide')}</p>${n.d ? delBtn('delDoor', n) : ''}</div>`;
+  },
+  editLoad(n) {
+    return head(n.l ? L().loadName(n.co, n.l) : t('addLoad'), L().company(n.co).name) + `<div class="body"><label for="name2">${t('loadName')}</label><input id="name2" data-f="name2" value="${esc(n.name2 || '')}" autocomplete="off"><p style="margin-top:14px">${btn('saveLoad', t('save'), 'go wide')}</p>
+    ${n.l ? `<div class="two" style="margin-top:14px">${btn('moveLoad', t('up'), '', -1)}${btn('moveLoad', t('down'), '', 1)}</div>${delBtn('delLoad', n)}` : ''}</div>`;
+  },
+  editBad(n) { return head(t('badList')) + `<div class="body"><label for="bad">${t('badHelp')}</label><textarea id="bad" data-f="bad" class="num" inputmode="numeric" style="min-height:260px">${esc(n.bad ?? L().def.bad.join('\n'))}</textarea><p style="margin-top:14px">${btn('saveBad', t('save'), 'go wide')}</p></div>`; },
   history() {
     const list = history || reportIds().map(i => { const x = store.get('r.' + i, {}); return { id: i, finished: !!S.val(x, 'meta:finished'), names: S.live(x).filter(r => r.key.startsWith('name:')).map(r => r.v) }; });
     return head(t('old')) + `<div class="body"><div class="list">${list.map(r => btn('open', `<span>${idText(r.id)}</span><small>${esc(r.names.join(', '))}<br>${t(r.finished ? 'finished' : 'unfinished')}</small>`, '', r.id)).join('') || t('none')}</div></div>`;
   },
   settings(n) {
     return head(t('settings')) + `<div class="body"><div class="seg">${btn('lang', 'العربية', cfg.lang === 'ar' ? 'on' : '', 'ar')}${btn('lang', 'English', cfg.lang === 'en' ? 'on' : '', 'en')}</div>
+    <p style="margin-top:16px">${btn('edit0', t('editSheet'), 'primary wide')}</p>
     ${cfg.api ? `<label for="emails">${t('emails')}</label><textarea id="emails" data-f="emails" class="num" inputmode="email" autocapitalize="off" spellcheck="false">${esc(n.emails ?? cfg.emails.join('\n'))}</textarea>
     <label class="check"><input type="checkbox" id="auto" data-f="auto"${(n.auto ?? cfg.auto) ? ' checked' : ''}>${t('auto')}</label><p style="margin-top:14px">${btn('saveSettings', t('save'), 'go wide')}</p>` + `<h2 style="font-size:18px;margin:26px 0 6px">${t('staff')}</h2><p class="mute num" style="overflow-wrap:anywhere">${esc(staffLink())}</p><p style="margin-top:10px">${btn('copyLink', t('copy'), 'wide')}</p><p style="margin-top:8px">${btn('disconnect', t('disconnect'), 'danger quiet wide')}</p>`
     : hosted ? `<p style="margin-top:16px" class="mute">${t('trial')}</p>` : `<label for="gurl">${t('gurl')}</label><input id="gurl" data-f="gurl" class="num" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(n.gurl || '')}"><p style="margin-top:14px">${btn('connect', t('connect'), 'go wide')}</p>`}</div>`;
@@ -310,7 +374,7 @@ const VIEWS = {
 function render(top) {
   document.documentElement.lang = cfg.lang; document.documentElement.dir = cfg.lang === 'ar' ? 'rtl' : 'ltr';
   if (needPin) { app.innerHTML = `<header><h1>${t('title')}</h1></header><form class="body" id="pinform"><label for="pin">${t('pin')}</label><input id="pin" type="password" autocomplete="current-password"><p style="margin-top:14px"><button class="go wide">${t('enter')}</button></p><p style="margin-top:8px"><button type="button" data-a="disconnect" class="quiet wide">${t('cancel')}</button></p><p class="mute" style="margin-top:22px">${t('checkHelp')}</p><p style="margin-top:8px"><a style="color:var(--link);font-weight:650" target="_blank" rel="noopener" href="https://script.google.com/macros/s/${esc(cfg.api)}/exec">${t('checkLink')}</a></p></form>`; return; }
-  if (!id && !['start', 'history', 'settings', 'report'].includes(nav().v)) stack = [{ v: 'start' }];
+  if (!id && !['start', 'history', 'settings', 'report'].includes(nav().v) && !nav().v.startsWith('edit')) stack = [{ v: 'start' }];
   if (!VIEWS[nav().v]) stack = [{ v: id ? 'home' : 'start' }];
   app.innerHTML = VIEWS[nav().v](nav());
   if (top) { window.scrollTo(0, 0); app.querySelector('.strip .on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }
@@ -321,7 +385,7 @@ const softRender = () => { if (!app.contains(document.activeElement) || !/INPUT|
 /* ---- Actions ---- */
 const stepNav = (site, i) => { // a door opens with what is already recorded on it
   const d = siteOf(site).steps[i], n = { v: 'step', site, i };
-  if (S.LISTS.includes(d)) return { ...n, co: d, cat: S.company(d).cats[0], list: d };
+  if (S.LISTS.includes(d)) return { ...n, co: d, cat: L().company(d).loads[0].id, list: d };
   const r = doorRec(d);
   if (r) { n.draft = r.empty ? '' : r.n; if (r.type) { n.type = ['Kroger', 'RTI'].includes(r.type) ? r.type : 'Other'; if (n.type === 'Other') n.txt = r.type; } }
   return n;
@@ -368,6 +432,8 @@ function saveCount() {
 const hereSite = () => { for (let i = stack.length - 1; i >= 0; i--) if (stack[i].site) return stack[i].site; return ''; };
 async function pdfFile() { const n = nav(), rep = n.id === id ? { id, items } : viewing; return new File([await S.toPDF(rep)], `yard-report-${rep.id}.pdf`, { type: 'application/pdf' }); }
 
+const sure = () => { const n = nav(); if (n.sure) return true; n.sure = true; saveNav(); render(); return false; }; // delete buttons need a second press
+const shift = (list, find, by) => { const i = list.findIndex(find), j = i + by; if (i >= 0 && j >= 0 && j < list.length) list.splice(j, 0, ...list.splice(i, 1)); };
 const ACT = {
   noop() {},
   back() { pop(); },
@@ -380,7 +446,7 @@ const ACT = {
     cfg.name = cfg.name.trim(); saveCfg();
     if (!cfg.name) { toast(t('needName')); document.getElementById('name').focus(); return; }
     const target = start, same = target === id;
-    id = target; store.set('cur', id); items = store.get('r.' + id, {}); prev = localPrev(); start = null;
+    id = target; store.set('cur', id); items = store.get('r.' + id, {}); prev = localPrev(); start = null; adoptLayout();
     if (S.val(items, 'name:' + cfg.dev) !== cfg.name) put('name:' + cfg.dev, { v: cfg.name });
     if (!S.val(items, 'meta:start')) put('meta:start', { v: Date.now() });
     const last = same && store.get('last', null);
@@ -392,6 +458,56 @@ const ACT = {
   connect() { const x = apiId((nav().gurl || '').trim()); if (!x) return toast(t('badLink')); Object.assign(cfg, { api: x, pin: '' }); saveCfg(); needPin = true; render(true); },
   disconnect() { Object.assign(cfg, { api: '', pin: '', emails: [], outbox: [] }); saveCfg(); location.hash = ''; needPin = false; online = true; render(true); },
   async copyLink() { try { await navigator.clipboard.writeText(staffLink()); toast(t('copied')); } catch { toast(t('noFile')); } },
+  edit0() { push({ v: 'edit' }); },
+  defaults() { if (!sure()) return; changeLayout(() => JSON.parse(JSON.stringify(S.DEFAULT))); nav().sure = false; saveNav(); render(true); toast(t('saved')); },
+  addCo() { push({ v: 'editCo' }); },
+  editCo(x) { push({ v: 'editCo', co: x }); },
+  saveCo() {
+    const n = nav(), c = n.co && L().known(n.co), name = (n.name2 ?? (c ? c.name : '')).trim().slice(0, 40), title = (n.head ?? (c ? c.head : '')).trim().slice(0, 40);
+    if (!name) return toast(t('nameBad'));
+    if (c) { changeLayout(def => { Object.assign(def.companies.find(x => x.id === c.id), { name, head: title || name }); }); pop(); return toast(t('saved')); }
+    let key = name.replace(/\./g, ' ').trim() || uid(); // the id is also the name shown if the company is removed later
+    if (L().known(key) || S.DEFAULT.companies.some(x => x.id === key) || ['out', 'kempty', 'kfull'].includes(key)) key += ' ' + uid();
+    changeLayout(def => { def.companies.push({ id: key, name, head: title || name + '/Empty', doors: [], loads: [] }); });
+    swap({ v: 'editCo', co: key }); toast(t('saved'));
+  },
+  moveCo(x) { const k = nav().co; changeLayout(def => { shift(def.companies, c => c.id === k, +x); }); pop(); toast(t('saved')); },
+  delCo() { if (!sure()) return; const k = nav().co; changeLayout(def => { for (const d of def.companies.find(c => c.id === k).doors) placeDoor(def, d.d); def.companies = def.companies.filter(c => c.id !== k); }); pop(); toast(t('deleted')); },
+  editDoor(x) { const d = L().company(nav().co).doors.find(y => y.d === x); push({ v: 'editDoor', co: nav().co, d: x, num2: x, at: d ? d.site : '', to: d ? d.to : '' }); },
+  pickSite(x) { nav().at = x; saveNav(); render(); },
+  pickTo(x) { nav().to = x; saveNav(); render(); },
+  saveDoor() {
+    const n = nav(), num = String(+(n.num2 || '').replace(/\D/g, '') || ''), c = L().company(n.co), old = c.doors.find(d => d.d === n.d), other = L().doors[num];
+    if (!num || num.length > 4) return toast(t('doorBad'));
+    if (other && num !== n.d) return toast(`${t('doorTaken')} ${other.co.name}`, 4000);
+    if (!n.at) return toast(t('pickArea'));
+    if (!n.to && !(old && old.own) && c.doors.filter(d => d.d !== n.d && !d.to && !d.own).length >= S.MAX_DOORS) return toast(t('doorMax'), 4000);
+    changeLayout(def => {
+      const co = def.companies.find(x => x.id === n.co), next = { ...old, d: num, site: n.at };
+      delete next.to; if (n.to) next.to = n.to;
+      if (old) co.doors[co.doors.findIndex(d => d.d === n.d)] = next; else co.doors.push(next);
+      if (!old || old.d !== num || old.site !== n.at) { if (old) placeDoor(def, old.d); placeDoor(def, num, n.at); }
+    });
+    const rec = old && num !== n.d && doorRec(n.d); // the trailer goes along with the new number
+    if (rec && !doorRec(num)) { const { n: tr, empty, type } = rec; put('door:' + num, JSON.parse(JSON.stringify({ n: tr, empty, type }))); remove('door:' + n.d); }
+    pop(); toast(t('saved'));
+  },
+  delDoor() { if (!sure()) return; const n = nav(); changeLayout(def => { const co = def.companies.find(x => x.id === n.co); co.doors = co.doors.filter(d => d.d !== n.d); placeDoor(def, n.d); }); pop(); toast(t('deleted')); },
+  editLoad(x) { push({ v: 'editLoad', co: nav().co, l: x, name2: x ? L().loadName(nav().co, x) : '' }); },
+  saveLoad() {
+    const n = nav(), name = (n.name2 || '').trim().slice(0, 40);
+    if (!name) return toast(t('nameBad'));
+    changeLayout(def => {
+      const loads = def.companies.find(x => x.id === n.co).loads;
+      if (n.l) loads.find(l => l.id === n.l).name = name;
+      else loads.push({ id: name === 'Other' || loads.some(l => l.id === name) ? name + ' ' + uid() : name, name });
+    });
+    pop(); toast(t('saved'));
+  },
+  moveLoad(x) { const n = nav(); changeLayout(def => { shift(def.companies.find(c => c.id === n.co).loads, l => l.id === n.l, +x); }); pop(); toast(t('saved')); },
+  delLoad() { if (!sure()) return; const n = nav(); changeLayout(def => { const co = def.companies.find(x => x.id === n.co); co.loads = co.loads.filter(l => l.id !== n.l); for (const d of co.doors) if (d.to === n.l) delete d.to; }); pop(); toast(t('deleted')); },
+  editBad() { push({ v: 'editBad' }); },
+  saveBad() { const list = [...new Set((nav().bad ?? L().def.bad.join(' ')).split(/\D+/).filter(Boolean).map(x => x.slice(0, 12)))].slice(0, 60); changeLayout(def => { def.bad = list; }); pop(); toast(t('saved')); },
   reset() { push({ v: 'reset' }); },
   askReset(x) { push({ v: 'reset', ask: x }); },
   resetYes() {
@@ -399,12 +515,12 @@ const ACT = {
     if (x === 'wipe') { // only without a server, where the reports are this device's own
       for (const i of reportIds()) localStorage.removeItem('yard.r.' + i);
       for (const k of ['cur', 'nav', 'last']) localStorage.removeItem('yard.' + k);
-      id = null; items = {}; prev = null; ACT.toStart(); return toast(t('resetDone'));
+      id = null; items = {}; prev = null; adoptLayout(); ACT.toStart(); return toast(t('resetDone'));
     }
     const s = siteOf(x), places = s && [x, ...(x === '400' ? S.LISTS : [])];
     for (const r of S.live(items)) {
       const [kind, rest] = [r.key.split(':')[0], r.key.slice(r.key.indexOf(':') + 1)];
-      const hit = !s ? kind !== 'name' && r.key !== 'meta:start'
+      const hit = !s ? kind !== 'name' && !['meta:start', 'meta:layout'].includes(r.key)
         : kind === 'door' ? (s.steps || []).some(d => String(d) === rest) : kind === 'done' ? rest.split('.')[0] === x : (kind === 'e' || kind === 'c') && places.includes(r.site);
       if (hit) remove(r.key);
     }
@@ -429,9 +545,9 @@ const ACT = {
     if (n.v === 'load' || n.list) return saveLoad();
     const d = siteOf(n.site).steps[n.i];
     if (!n.draft) return advance();
-    if (d === 33 && (!n.type || (n.type === 'Other' && !(n.txt || '').trim()))) return toast(t(n.type ? 'coName' : 'need33'));
+    if (asks(d) && (!n.type || (n.type === 'Other' && !(n.txt || '').trim()))) return toast(t(n.type ? 'coName' : 'need33'));
     if (checkDup(n.draft, 'door:' + d)) return;
-    const type = d === 33 ? (n.type === 'Other' ? n.txt.trim() : n.type) : undefined, r = doorRec(d);
+    const type = asks(d) ? (n.type === 'Other' ? n.txt.trim() : n.type) : undefined, r = doorRec(d);
     if (!r || r.n !== n.draft || r.type !== type) put('door:' + d, type ? { n: n.draft, type } : { n: n.draft });
     advance();
   },
@@ -439,10 +555,10 @@ const ACT = {
   noTrailer() { put('door:' + siteOf(nav().site).steps[nav().i], { empty: true }); advance(); },
   clearDoor() { const n = nav(); remove('door:' + siteOf(n.site).steps[n.i]); swap(stepNav(n.site, n.i)); },
   nextStep() { if ((nav().sel || []).length) ACT.addSel(); if (nav().draft && !saveLoad()) return; advance(); },
-  co(x) { push({ v: 'load', site: nav().site, co: x, cat: S.company(x).cats[0] }); },
+  co(x) { push({ v: 'load', site: nav().site, co: x, cat: (L().company(x).loads[0] || { id: 'Other' }).id }); },
   cat(x) { const n = nav(); n.cat = x; saveNav(); render(); if (x === 'Other') document.getElementById('txt').focus(); },
   sel(x) { const n = nav(); n.sel = (n.sel || []).includes(x) ? n.sel.filter(k => k !== x) : [...(n.sel || []), x]; saveNav(); render(); },
-  allBad() { const n = nav(); n.sel = [...new Set([...(n.sel || []), ...offered('yard').filter(r => r.cat === 'Bad Plastic pallets' && !hereNow(r.n)).map(r => r.key)])]; saveNav(); render(); },
+  allBad() { const n = nav(); n.sel = [...new Set([...(n.sel || []), ...offered('yard').filter(r => r.cat === S.BAD && !hereNow(r.n)).map(r => r.key)])]; saveNav(); render(); },
   addSel() {
     const n = nav(), pick = offered(n.co).filter(r => (n.sel || []).includes(r.key) && !hereNow(r.n));
     for (const r of pick) { const rec = { co: r.co, cat: r.cat, n: r.n, site: loadSite(n) }; if (r.txt) rec.txt = r.txt; put('e:' + uid(), rec); }
@@ -514,7 +630,7 @@ const firstOpen = s => { const i = s.steps.findIndex(d => !S.LISTS.includes(d) &
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   ACT[b.dataset.a](b.dataset.x);
-  if (id && !['start', 'report', 'history', 'settings'].includes(nav().v)) store.set('last', stack);
+  if (id && !['start', 'report', 'history', 'settings'].includes(nav().v) && !nav().v.startsWith('edit')) store.set('last', stack);
 });
 app.addEventListener('input', e => {
   const f = e.target.dataset.f; if (!f) return;
@@ -542,6 +658,7 @@ setInterval(() => { if (!document.hidden && Date.now() - touched < 600000) sync(
 async function boot() {
   if (!cfg.api && !hosted) { cfg.api = apiId(new URLSearchParams(location.hash.slice(1)).get('s') || ''); saveCfg(); } // the link given to the employees
   if (id) prev = localPrev();
+  adoptLayout();
   render(true);
   if (hosted) return;
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
