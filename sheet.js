@@ -98,6 +98,7 @@
   const counts = (items, k) => live(items).filter(r => r.key.startsWith('c:') && r.k === k).sort(byAge);
   const total = (items, k) => counts(items, k).reduce((s, r) => s + r.q, 0);
   const emptyNumbers = (items, k) => counts(items, k).filter(r => r.n).map(r => r.n);
+  const krogerNumbers = items => [...emptyNumbers(items, 'kempty.multi'), ...emptyNumbers(items, 'kempty.dry')];
   const extras = items => live(items).filter(r => r.key.startsWith('x:')).sort(byAge);
   const carried = items => entries(items).filter(r => CARRY.includes(r.site));
   const val = (items, k) => items[k] && !items[k].del ? items[k].v : undefined;
@@ -117,6 +118,7 @@
       ...entries(items).filter(r => !hasRow(r)).map(r => [V.company(r.co).name, r.n, r.cat === 'Other' ? 'Loaded ' + r.txt : r.cat ? 'Loaded ' + r.cat : '']),
       ...live(items).filter(r => r.key.startsWith('door:') && !r.empty && !V.doors[r.key.slice(5)]).map(r => ['Door ' + r.key.slice(5), r.n]),
       ...Object.entries(gone).filter(([, q]) => q).map(([k, q]) => [V.company(k).name, 'Empty: ' + q, emptyNumbers(items, k).join(' ')]),
+      ...(V.known('kroger') ? [] : krogerNumbers(items).map(n => ['Kroger Empty', n])),
       ...extras(items).map(r => [r.title, r.n, r.txt]),
     ].map(a => a.filter(Boolean));
   }
@@ -201,6 +203,7 @@
     const top = y;
 
     // Right side: the company table
+    const krogerEmpty = krogerNumbers(items);
     for (const { c, rows } of SHEET) {
       if (c.shade) rect(X2, y, COL * N, R, SHADE);
       rect(X1, y, LABEL, R, GRAY);
@@ -210,6 +213,7 @@
         if (q) ink(q, X2, y, COL, 10.5);
         numbers(emptyNumbers(items, c.id), y, 1, (c.head || c.name) + ' – Trailer Number', 1);
       }
+      if (c.id === 'kroger') numbers(krogerEmpty, y, 1, 'Kroger Empty – Trailer Number'); // their count is on the left, under Empty/Clean
       line(X1, y, XR, y, 1);
       y += R;
       for (const row of rows) {

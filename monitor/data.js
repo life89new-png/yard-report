@@ -143,7 +143,7 @@ const Data = (() => {
       for (const r of S.live(items)) {
         if (!r.n || r.empty) continue;
         if (r.key.startsWith('e:')) seen[r.n] = { type: V.company(r.co).name, ref: r.cat === 'Other' ? r.txt : r.cat ? V.loadName(r.co, r.cat) : '', c: r.c || r.t };
-        else if (r.key.startsWith('c:')) seen[r.n] = { type: V.company(r.k).name, ref: 'Empty', c: r.c || r.t };
+        else if (r.key.startsWith('c:')) seen[r.n] = { type: V.company(r.k.startsWith('kempty.') ? 'kroger' : r.k).name, ref: 'Empty', c: r.c || r.t };
         else if (r.key.startsWith('door:')) { const d = r.key.slice(5), o = V.doors[d]; seen[r.n] = { type: r.type || (o ? o.co.name : 'Door ' + d), ref: 'Door ' + d, c: r.c || r.t }; }
       }
       if (S.val(items, 'meta:finished')) for (const n in open) if (!seen[n]) { Object.assign(open[n], { outDay: day, here: false }); delete open[n]; }

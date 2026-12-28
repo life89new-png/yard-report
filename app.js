@@ -220,7 +220,7 @@ function whereIs(n, except) {
   for (const r of S.live(items)) if (r.n === n && r.key !== except) {
     if (r.key.startsWith('door:')) return doorName(r.key.slice(5));
     if (r.key.startsWith('e:')) return `${siteName(r.site)} – ${L().company(r.co).name}`;
-    if (r.key.startsWith('c:')) return `${siteName(r.site)} – ${L().company(r.k).name} – Empty`;
+    if (r.key.startsWith('c:')) return `${siteName(r.site)} – ${r.k.startsWith('kempty.') ? 'Kroger' : L().company(r.k).name} – Empty`;
   }
   return '';
 }
@@ -266,7 +266,7 @@ function loadBody(n) { // adding loaded trailers: last shift's list, kind of loa
     + (n.cat === 'Other' ? `<label for="txt">${t('whatLoad')}</label><input id="txt" data-f="txt" value="${esc(n.txt || '')}" autocomplete="off">` : '')
     + (mine.length ? `<h2>${t('recorded')} (${mine.length})</h2><div class="chips">${mine.map(r => btn('edit', `<span class="num">${esc(r.n)}</span>${label(r) ? `<small>${esc(label(r))}</small>` : ''}`, n.edit === r.key ? 'on' : '', r.key)).join('')}</div>` : '');
 }
-const hasNumbers = k => k !== 'out' && !k.includes('.'); // a company's empties: a count, trailer numbers, or both
+const hasNumbers = k => k !== 'out' && !k.startsWith('kfull.'); // the empties of a company or of Kroger: a count, trailer numbers, or both
 function countBody(n) {
   const list = S.counts(items, n.k);
   return `<div class="door"><b class="num">${S.total(items, n.k)}</b><span>${t('total')}</span></div>` + (list.length ? `<div class="chips">${list.map(r => btn('edit', `<span class="num">${r.n ? '# ' + esc(r.n) : r.q}</span>${siteName(r.site) ? `<small><bdi>${esc(siteName(r.site))}</bdi></small>` : ''}`, n.edit === r.key ? 'on' : '', r.key)).join('')}</div>` : '');
@@ -344,12 +344,15 @@ const VIEWS = {
     return head(L().company(n.co).name, `${siteName(n.site)} · ${coEntries(n.co, n.site).length} ${t('recorded')}`) + quick() + `<div class="body">${loadBody(n)}</div>` + pad(t('trailer'), n.edit ? t('save') : t('add'), n.edit ? editActs() : selAct() + btn('finishLoad', t('finish'), 'go'));
   },
   empties(n) {
-    return head(t('empty'), siteName(n.site)) + (n.flow ? quick() : '') + `<div class="body"><div class="list">${L().companies.filter(c => !c.noCount).map(c => btn('countCo', `<span>${esc(c.name)}</span><small class="num" style="font-size:19px">${S.total(items, c.id) || ''}</small>`, '', c.id)).join('')}</div><p style="margin-top:14px">${btn('emptyDone', t('finish'), 'go wide')}</p></div>`;
+    return head(t('empty'), siteName(n.site)) + (n.flow ? quick() : '') + `<div class="body"><div class="list">${L().companies.filter(c => !c.noCount || c.id === 'kroger').map(c => { // Kroger's empties are counted as Multi and Dry Van, the same ones as behind the Kroger Empty button
+      const k = c.noCount ? 'kempty.multi' : c.id, q = c.noCount ? S.total(items, k) + S.total(items, 'kempty.dry') : S.total(items, k);
+      return btn('countCo', `<span>${esc(c.name)}</span><small class="num" style="font-size:19px">${q || ''}</small>`, '', k);
+    }).join('')}</div><p style="margin-top:14px">${btn('emptyDone', t('finish'), 'go wide')}</p></div>`;
   },
   count(n) {
     const [g, sub] = n.k.split('.');
     const title = g === 'out' ? 'Out Carrier' : sub ? (g === 'kempty' ? 'Kroger Empty' : 'Kroger Salvage') : L().company(n.k).name + ' – Empty';
-    return head(title, siteName(n.site)) + `<div class="body">${sub ? `<div class="seg">${[['multi', 'Multi'], ['dry', 'Dry Van']].map(([k, x]) => btn('kind', `${x} (${S.total(items, g + '.' + k)})`, sub === k ? 'on' : '', g + '.' + k)).join('')}</div>` : ''}${hasNumbers(n.k) ? `<div class="seg">${btn('mode', t('howMany'), n.mode ? '' : 'on')}${btn('mode', t('trailer'), n.mode ? 'on' : '', 'n')}</div><p class="mute" style="margin-top:8px">${t(n.mode ? 'numHelp' : 'countHelp')}</p>` : ''}${countBody(n)}</div>` + pad(t(n.mode ? 'trailer' : 'howMany'), n.edit ? t('save') : t('add'), n.edit ? editActs() : btn('finishCount', t('finish'), 'go'));
+    return head(title, siteName(n.site)) + `<div class="body">${sub ? `<div class="seg">${[['multi', 'Multi'], ['dry', 'Dry Van']].map(([k, x]) => btn('kind', `${x} (${S.total(items, g + '.' + k)})`, sub === k ? 'on' : '', g + '.' + k)).join('')}</div>` : ''}${hasNumbers(n.k) ? `<div class="seg" style="margin-top:8px">${btn('mode', t('howMany'), n.mode ? '' : 'on')}${btn('mode', t('trailer'), n.mode ? 'on' : '', 'n')}</div><p class="mute" style="margin-top:8px">${t(n.mode ? 'numHelp' : 'countHelp')}</p>` : ''}${countBody(n)}</div>` + pad(t(n.mode ? 'trailer' : 'howMany'), n.edit ? t('save') : t('add'), n.edit ? editActs() : btn('finishCount', t('finish'), 'go'));
   },
   more() {
     const xs = S.extras(items);
