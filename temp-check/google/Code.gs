@@ -140,7 +140,7 @@ function send_(body) { // from the sheet owner's Gmail, to the addresses chosen 
     if (before) return { sent: JSON.parse(before) }; // the phone lost the answer and asked again: do not send twice
     const to = chosen.length ? chosen : getSettings_().emails;
     if (!to.length) fail_(400, 'no email address saved');
-    const pdf = Utilities.base64Decode(body.pdf), shift = id.slice(-1) === 'N' ? 'Night' : 'Day', part = String(body.part || '').replace(/[^\w ]/g, '').slice(0, 20), title = ('Temp Check ' + (area && area + ' ') + id.slice(0, 10) + ' ' + shift + ' ' + part).trim();
+    const pdf = Utilities.base64Decode(body.pdf), shift = id.slice(-1) === 'N' ? 'Night' : 'Day', part = String(body.part || '').replace(/[^\w ]/g, '').slice(0, 20), title = ((area || part === 'Trailer list' ? '' : 'Inbound ') + 'Temp Check ' + (area && area + ' ') + id.slice(0, 10) + ' ' + shift + ' ' + part).trim();
     if (String.fromCharCode(pdf[0], pdf[1], pdf[2], pdf[3]) !== '%PDF') fail_(400, 'bad file');
     MailApp.sendEmail({ to: to.join(','), subject: title, body: title + ' is attached.', name: 'Temp Check',
       attachments: [Utilities.newBlob(pdf, 'application/pdf', 'temp-check-' + (area && 'outbound-') + id + '.pdf')] });

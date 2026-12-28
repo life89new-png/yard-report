@@ -58,7 +58,7 @@
   const deg = v => v == null || v === 'OFF' ? 'OFF' : `${v}°F`;
   const same = sets => OUT && sets.length > 1 && sets.every(v => v === sets[0]); // one set temperature, read more than once
   const mark = (sets, i) => sets.length < 2 ? '' : same(sets) ? `${i + 1}` : `Z${i + 1}`;
-  const TITLE = OUT ? 'Temp Check Report – Outbound' : 'Temp Check Report';
+  const TITLE = OUT ? 'Temp Check Report – Outbound' : 'Inbound Temp Check Report';
   let ctx;
   function width(s, size, bold) {
     ctx = ctx || document.createElement('canvas').getContext('2d');
