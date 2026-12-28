@@ -129,10 +129,27 @@ async function api(action, body, ms = 40000) {
 let timer, syncing = null, edits = 0;
 function queueSync() { clearTimeout(timer); timer = setTimeout(sync, 1500); }
 function sync() { return syncing = syncing || doSync().finally(() => { syncing = null; }); }
+/* Google keeps the reports; the phone keeps this shift and the one before it. An older one leaves the phone only
+   after Google has answered that it holds all of it, so nothing recorded without a signal is lost. */
+const sentOld = new Set();
+async function sendOld() {
+  const all = reportIds().filter(i => i !== id), list = [...all.filter(i => i < id), ...all.filter(i => i > id)], before = list[0];
+  const i = list.find(x => !sentOld.has(x));
+  if (!i) return;
+  const its = store.get('r.' + i, {});
+  let gone = !used(its);
+  if (!gone) try { const r = await api('sync', { id: i, items: its }); S.merge(its, r.items); }
+  catch (e) { if (e.status !== 400 || e.message === 'unknown action') throw e; if (e.message === 'too old') gone = true; else { sentOld.add(i); return; } }
+  if (i === id) return; // opened meanwhile
+  sentOld.add(i);
+  if (gone || i !== before) localStorage.removeItem('yard.r.' + i); else store.set('r.' + i, its);
+}
 async function doSync() {
   if (!cfg.api || !id || needPin) return false;
   const at = id, before = edits, wasOnline = online;
   try {
+    await sendOld();
+    if (id !== at) { queueSync(); return false; }
     const r = await api('sync', { id: at, items });
     online = true;
     Object.assign(cfg, { emails: r.settings.emails, auto: r.settings.auto }); saveCfg();

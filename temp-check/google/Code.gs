@@ -10,6 +10,7 @@ const PIN = '';
 
 const COLS = ['report', 'used', 'finished', 'names', 'updated', 'data']; // data continues in the next columns
 const CELL = 45000; // a cell holds at most 50,000 characters
+const MONTHS = 3; // full months to keep besides the current one; when a new month begins, the oldest is deleted
 
 let area = ''; // '' the regular list, 'Outbound' the outbound list: each has its own page and settings
 
@@ -84,9 +85,15 @@ function write_(sheet, row, id, items) {
 }
 function checkId_(id) { if (!/^\d{4}-\d\d-\d\d-(1D|2N)$/.test(id)) fail_(400, 'bad report id'); return id; }
 
+function oldest_() { // the first day that is kept, like 2026-09-01
+  const now = new Date(), d = new Date(now.getFullYear(), now.getMonth() - MONTHS, 1, 12);
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-01';
+}
+
 /* ---- Actions ---- */
 function sync_(body) { // the latest change of every record wins
-  const id = checkId_(body.id), limit = Date.now() + 600000; // a phone with a wrong clock must not win forever
+  const id = checkId_(body.id), limit = Date.now() + 600000, oldest = oldest_(); // a phone with a wrong clock must not win forever
+  if (id < oldest) fail_(400, 'too old');
   return locked_(() => {
     const sheet = table_(), list = index_(sheet), at = list.find(r => r.id === id), items = at ? read_(sheet, at.row) : {};
     let changed = false;
@@ -97,13 +104,16 @@ function sync_(body) { // the latest change of every record wins
       if (!items[key] || rec.t > items[key].t) { items[key] = rec; changed = true; }
     });
     if (Object.keys(items).length > 5000) fail_(400, 'too many records');
-    if (changed) { write_(sheet, at ? at.row : sheet.getLastRow() + 1, id, items); SpreadsheetApp.flush(); }
-    const prev = list.find(r => r.id < id && r.used); // a shift that was only opened does not count
-    return { items: items, prev: prev ? { id: prev.id, items: read_(sheet, prev.row) } : null, settings: getSettings_() };
+    if (changed) write_(sheet, at ? at.row : sheet.getLastRow() + 1, id, items);
+    const last = list.find(r => r.id < id && r.used); // a shift that was only opened does not count
+    const prev = last ? { id: last.id, items: read_(sheet, last.row) } : null;
+    if (changed && !at) list.filter(r => /^\d{4}-\d\d-\d\d-(1D|2N)$/.test(r.id) && r.id < oldest).sort((a, b) => b.row - a.row).forEach(r => sheet.deleteRow(r.row)); // once per new shift, from the bottom up
+    if (changed) SpreadsheetApp.flush();
+    return { items: items, prev: prev, settings: getSettings_() };
   });
 }
 function reports_() {
-  return { reports: index_(table_()).slice(0, 200).map(r => ({ id: r.id, finished: r.finished, names: r.names ? [r.names] : [] })) };
+  return { reports: index_(table_()).slice(0, 300).map(r => ({ id: r.id, finished: r.finished, names: r.names ? [r.names] : [] })) };
 }
 function report_(body) {
   const sheet = table_(), at = index_(sheet).find(r => r.id === checkId_(body.id));

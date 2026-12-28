@@ -51,9 +51,11 @@ const Data = (() => {
     }
     s.local = false;
     const key = `i:${c.api}:${sys}`, old = await idb('readonly', o => o.get(key));
-    s.index = { ...old, ...s.index }; // the script lists the last 200 shifts; older ones already seen stay listed
+    s.index = { ...old, ...s.index };
     try {
-      for (const r of (await call(s.link, s.act + 'reports')).reports) s.index[r.id] = { finished: r.finished, names: r.names };
+      const { reports } = await call(s.link, s.act + 'reports'), first = reports.length ? reports[reports.length - 1].id : '';
+      for (const r of reports) s.index[r.id] = { finished: r.finished, names: r.names };
+      if (reports.length !== 200) for (const id of Object.keys(s.index)) if (id < first) { delete s.index[id]; delete s.shifts[id]; idb('readwrite', o => o.delete(`r:${c.api}:${sys}:${id}`)); } // deleted in the sheet after its months are over; exactly 200 is an old script's cut-off list
       s.error = ''; s.at = Date.now();
       idb('readwrite', o => o.put(s.index, key));
     } catch (e) { fail(sys, e); }
