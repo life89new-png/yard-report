@@ -16,7 +16,8 @@ const TEXT = {
   trip: ['سجل التريلا', 'Trailer record'], fuelChart: ['الوقود عند كل فحص', 'Fuel at each check'], checks: ['الفحوصات', 'Checks'], when: ['الوقت', 'Time'], est: ['~ محسوب، والباقي مقروء من العداد', '~ is estimated; the others were read from the gauge'],
   connT: ['Temp Check و Outbound', 'Temp Check and Outbound'], connY: ['Yard Report', 'Yard Report'], link: ['رابط Google (/exec) أو رابط الموظفين', 'Google link (/exec) or the employees’ link'], pin: ['رمز الدخول', 'Access code'], connect: ['ربط', 'Connect'], disconnect: ['فصل', 'Disconnect'], connected: ['مربوط ✓', 'Connected ✓'], connAuto: ['مربوط من البرنامج على نفس الجهاز ✓', 'Connected through the app on this device ✓'], badLink: ['الرابط غير صحيح', 'That link is not right'], checking: ['جاري الاتصال…', 'Connecting…'], setHelp: ['للمراقبة فقط: هذه الصفحة لا تغيّر أي شيء في الأنظمة الثلاثة.', 'For viewing only: this page changes nothing in the three systems.'],
   e_pin: ['رمز الدخول غير صحيح. أدخله من الإعدادات', 'Wrong access code. Enter it in Settings'], e_lock: ['محاولات كثيرة، انتظر ١٠ دقائق', 'Too many tries, wait 10 minutes'], e_net: ['لا يوجد اتصال بـ Google. المعروض آخر بيانات محفوظة', 'No connection to Google. Showing the last saved data'], e_old: ['كود Google قديم. الصق النسخة الجديدة من Code.gs وانشر New version', 'The Google script is old. Paste the new Code.gs and deploy a New version'],
-  yardNote: ['تريلات الـ Yard تُحسب لوحدها لأنها ممكن تكون نفس التريلات بالأنظمة الثانية.', 'Yard trailers are counted on their own, because they can be the same trailers as in the other systems.'], printed: ['Printed', 'Printed'], noFile: ['تعذّر حفظ الملف', 'The file could not be saved'],
+  yardNote: ['تريلات الـ Yard تُحسب لوحدها لأنها ممكن تكون نفس التريلات بالأنظمة الثانية.', 'Yard trailers are counted on their own, because they can be the same trailers as in the other systems.'], printed: ['Printed', 'Printed'],
+  check: ['فحص الأنظمة', 'Check the systems'], checkHelp: ['يتأكد من الاتصال والرمز وكود Google والإيميل لكل نظام. لا يكتب أي شيء.', 'Tests the connection, access code, Google script and email of each system. It writes nothing.'], cLink: ['الاتصال والرمز', 'Connection and code'], cCode: ['كود Google الجديد', 'New Google script'], cMail: ['إيميلات الاستلام', 'Email addresses'], cReports: ['التقارير المحفوظة', 'Reports saved'], cAll: ['كل شيء جاهز ✓', 'Everything is ready ✓'], cBad: ['في أشياء بدها تصليح', 'Some things need fixing'], cOld: ['لا، بعده القديم: الصق Code.gs ثم New version', 'No, still the old one: paste Code.gs, then New version'], cNoMail: ['لا يوجد. أضفها من إعدادات البرنامج', 'None. Add them in the app’s settings'], e_nopin: ['الرمز فارغ داخل الكود. اكتبه في سطر const PIN ثم New version', 'The code is empty in the script. Write it in the const PIN line, then New version'], noFile: ['تعذّر حفظ الملف', 'The file could not be saved'],
 };
 const ar = () => cfg.lang === 'ar', t = k => TEXT[k][ar() ? 0 : 1], en = k => TEXT[k][1];
 
@@ -47,7 +48,7 @@ function toast(s, ms = 2500) { const el = document.getElementById('toast'); el.t
 const ui = { sys: 'both', type: '', fuel: false, state: '', range: 30, sort: {}, month: '' };
 const route = () => { const [v, ...a] = location.hash.slice(1).split('/').map(decodeURIComponent); return { v: v || 'live', a }; };
 const inSys = x => ui.sys === 'both' ? x.sys !== 'yard' : x.sys === ui.sys;
-let all = [], docs = null; // docs: what Print, PDF and Email use on this screen
+let checked = null, all = [], docs = null; // docs: what Print, PDF and Email use on this screen
 const sysChips = () => `<div class="chips">${['both', 'in', 'out', 'yard'].map(k => btn('sys', t(k), ui.sys === k ? 'on' : '', k)).join('')}</div>`;
 
 /* ---- A table that can be sorted on every column, and the same table as a paper ---- */
@@ -219,7 +220,8 @@ const VIEWS = {
   search([q]) { const list = all.filter(x => x.num.includes(q)).sort((a, b) => b.inAt - a.inAt); return `<div class="bar"><h2>${t('found')} ${n(q)} (${list.length})</h2></div>${table('find', [COL.num, COL.type, COL.sys, status(statusNow), COL.arrived, COL.departed, COL.fuel], list.slice(0, 300)).html}`; },
   settings() {
     const box = (link, title) => { const c = D.conn(link); return `<form class="card" data-link="${link}"><h3>${title}</h3>${c ? `<p class="okay">${t(c.auto ? 'connAuto' : 'connected')}</p>` : ''}<label for="u-${link}">${t('link')}</label><input id="u-${link}" class="num" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${c ? `https://script.google.com/macros/s/${esc(c.api)}/exec` : ''}"><label for="p-${link}">${t('pin')}</label><input id="p-${link}" type="password" autocomplete="off"><p class="acts"><button class="go">${t('connect')}</button>${c && !c.auto ? btn('disconnect', t('disconnect'), 'danger', link) : ''}</p></form>`; };
-    return `<div class="chips">${btn('lang', 'العربية', ar() ? 'on' : '', 'ar')}${btn('lang', 'English', ar() ? '' : 'on', 'en')}</div><p class="mute">${t('setHelp')}</p><div class="grid2">${box('temp', t('connT'))}${box('yard', t('connY'))}</div>`;
+    return `<div class="chips">${btn('lang', 'العربية', ar() ? 'on' : '', 'ar')}${btn('lang', 'English', ar() ? '' : 'on', 'en')}</div><p class="mute">${t('setHelp')}</p><div class="grid2">${box('temp', t('connT'))}${box('yard', t('connY'))}</div>
+    <section class="card"><h3>${t('check')}</h3><p class="mute">${t('checkHelp')}</p><p class="acts">${btn('check', t('check'), 'primary')}</p>${checked ? `<p class="${checked.every(c => c.ok) ? 'okay' : 'warn'}">${t(checked.every(c => c.ok) ? 'cAll' : 'cBad')}</p>${checked.map(c => `<h4>${badge(c.k)}</h4><ul class="check">${c.bad ? `<li class="warn">✗ ${c.bad}</li>` : `<li class="okay">✓ ${t('cLink')}</li><li class="${c.fresh ? 'okay' : 'warn'}">${c.fresh ? `✓ ${t('cCode')}` : `✗ ${t('cCode')}: ${t('cOld')}`}</li><li class="${c.mails ? 'okay' : 'warn'}">${c.mails ? `✓ ${t('cMail')}: ${n(c.mails)}` : `✗ ${t('cMail')}: ${t('cNoMail')}`}</li><li>${t('cReports')}: ${n(c.count)}</li>`}</ul>`).join('')}` : ''}</section>`;
   },
 };
 function render(top) {
@@ -268,6 +270,25 @@ const ACT = {
     try { const r = await D.call(s.link, s.act + 'send', { id, part, token: Date.now().toString(36) + Math.random().toString(36).slice(2), pdf: await b64(await d.pdf()) }); toast(`${t('sent')} ${r.sent.join(', ')}`, 6000); }
     catch (e) { toast(e.message === 'no email address saved' ? `${t('noMail')} ${t(sys)}` : `${t('mailFail')} (${e.message})`, 7000); }
     b.disabled = false;
+  },
+  async check(_, b) { // asks only; an empty sync changes nothing in the sheet
+    b.disabled = true; toast(t('checking'), 90000);
+    const stop = {}, one = async k => {
+      const s = SYS[k], ask = (a, body) => D.call(s.link, s.act + a, body);
+      if (!D.conn(s.link)) return { k, bad: t('notConn') };
+      if (stop[s.link]) return { k, bad: stop[s.link] };
+      try {
+        const count = (await ask('reports')).reports.length, { settings } = await ask('sync', { id: D.shiftNow(), items: {} });
+        let fresh = false; try { await ask('sync', { id: '2000-01-01-1D', items: {} }); } catch (e) { if (e.message !== 'too old') throw e; fresh = true; } // only the new script refuses a shift that old
+        return { k, count, fresh, mails: settings.emails.length, ok: fresh && settings.emails.length > 0 };
+      } catch (e) {
+        const bad = e.message === 'unknown action' ? t('e_old') : e.status === 401 ? t('e_pin') : e.status === 429 ? t('e_lock') : e.message === 'PIN is not set in the script' ? t('e_nopin') : e.status ? esc(e.message) : t('e_net');
+        if (e.message !== 'unknown action') stop[s.link] = bad; // a wrong code is tried once
+        return { k, bad };
+      }
+    };
+    const out = []; for (const k of D.KEYS) out.push(await one(k));
+    checked = out; toast(''); render();
   },
   disconnect(x) { cfg[x] = {}; D.saveCfg(); D.load(); render(); },
 };
