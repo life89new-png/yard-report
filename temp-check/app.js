@@ -27,11 +27,13 @@ const TEXT = {
   report: ['التقرير', 'Report'], allChecks: ['كل الشفت', 'Whole shift'], print: ['طباعة', 'Print'], email: ['إرسال بالإيميل', 'Send by email'], pdf: ['حفظ PDF', 'Save PDF'], share: ['مشاركة PDF', 'Share PDF'], zoom: ['تكبير', 'Zoom'], editCheck: ['تعديل الفحص', 'Change this check'], signHelp: ['اطبع الورقة ووقّعها، ثم وقّعها من موظف Kroger واحتفظ بنسخة.', 'Print and sign it, have the Kroger employee sign it, and keep a copy.'], nothing: ['لا يوجد فحص بعد', 'No check yet'],
   sending: ['جاري الإرسال…', 'Sending…'], sent: ['تم إرسال الإيميل إلى', 'Email sent to'], queued: ['لا يوجد اتصال. سيُرسل الإيميل تلقائياً عند رجوع الشبكة.', 'No connection. The email will go out when the signal returns.'], noAddr: ['أضف إيميل من الإعدادات أولاً', 'Add an email address in Settings first'], mailFail: ['فشل إرسال الإيميل', 'The email could not be sent'], noFile: ['تعذّر حفظ الملف', 'The file could not be saved'],
   types: ['أنواع التريلات', 'Trailer types'], fuelSet: ['حسبة الوقود', 'Fuel estimate'], fuelHelp: ['ما بين الدرجتين تُحسب بالتدريج. إذا الزونات أكثر من واحد، الأبرد هو المعتمد.', 'Between the two temperatures the use is scaled. With more than one zone, the coldest counts.'], tank: ['حجم التنك باللتر', 'Tank size in liters'], warm: ['لتر بالساعة على 34° أو أدفأ', 'Liters per hour at 34° or warmer'], cold: ['لتر بالساعة على 15-° أو أبرد', 'Liters per hour at -15° or colder'], low: ['تنبيه الوقود تحت (%)', 'Ask for fuel below (%)'], badNumber: ['في رقم غير صحيح', 'One of the numbers is not valid'],
-  emails: ['الإيميلات (إيميل بكل سطر)', 'Email addresses (one per line)'], auto: ['إرسال تلقائي بعد كل فحص', 'Send automatically after each check'], badMail: ['إيميل غير صحيح', 'That email address is not valid'], needNet: ['يلزم اتصال بالشبكة', 'This needs a connection'],
+  emails: ['إيميلات التقارير', 'Email addresses for the reports'], auto: ['إرسال تلقائي بعد كل فحص', 'Send automatically after each check'], badMail: ['إيميل غير صحيح', 'That email address is not valid'], needNet: ['يلزم اتصال بالشبكة', 'This needs a connection'],
   staff: ['رابط الموظفين', 'Link for employees'], copy: ['نسخ الرابط', 'Copy link'], copied: ['تم النسخ', 'Copied'], gurl: ['رابط Google (Web app URL)', 'Google link (Web app URL)'], connect: ['ربط', 'Connect'], disconnect: ['فصل هذا الجهاز', 'Disconnect this device'], badLink: ['الرابط غير صحيح. انسخ Web app URL الذي ينتهي بـ /exec', 'That link is not right. Copy the Web app URL that ends in /exec'],
   checking: ['جاري الاتصال…', 'Connecting…'], noReach: ['لم يصل إلى Google. تأكد من الشبكة، ومن أن النشر على Anyone', 'Could not reach Google. Check the signal, and that the script is deployed for Anyone'], pin: ['رمز الدخول', 'Access code'], pinBad: ['الرمز غير صحيح', 'Wrong code'], pinLock: ['محاولات كثيرة، انتظر ١٠ دقائق', 'Too many tries, wait 10 minutes'], enter: ['دخول', 'Enter'],
   trial: ['نسخة تجربة: البيانات على هذا الجهاز فقط. الطباعة المباشرة والإيميل يعملان بعد التركيب؛ هنا احفظ PDF واطبعه.', 'Trial copy: data stays on this device only. Direct printing and email work once it is installed; here, save the PDF and print that.'], local: ['غير مربوط بـ Google: البيانات على هذا الجهاز فقط. اربطه من الإعدادات.', 'Not connected to Google: data stays on this device only. Connect it in Settings.'],
   offline: ['بدون اتصال – محفوظ على الجهاز', 'Offline – saved on this phone'], full: ['ذاكرة الجهاز ممتلئة، لم يتم الحفظ', 'This phone’s storage is full, not saved'], loadFail: ['تعذّر فتح التقرير', 'The report could not be opened'], none: ['لا يوجد', 'None yet'], finished: ['مكتمل', 'finished'], unfinished: ['غير مكتمل', 'not finished'],
+  add: ['إضافة', 'Add'], mailTo: ['لمين بدك ترسله؟', 'Who should get it?'], mailNew: ['إضافة إيميل', 'Add an address'], sendNow: ['إرسال', 'Send'], pickOne: ['اختر إيميل واحد على الأقل', 'Choose at least one address'], oldCode: ['الإرسال لعناوين مختارة يحتاج نسخة Code.gs الجديدة في Google', 'Sending to chosen addresses needs the new Code.gs in Google'],
+  mailListHelp: ['كل تقرير يُرسل لكل هذه الإيميلات. أضف قد ما بدك (حتى 20).', 'Every report goes to all of these addresses. Add as many as you need (up to 20).'], iosHint: ['للطباعة من الآيفون: اضغط طباعة، ثم اختر Print (طباعة) من القائمة.', 'To print from an iPhone: press Print, then choose Print in the menu.'], tapAgain: ['الملف جاهز. اضغط مرة ثانية.', 'The file is ready. Press again.'],
 };
 if (S.OUT) Object.assign(TEXT, {
   title: ['فحص حرارة Outbound', 'Outbound temp check'], po: ['Route number', 'Route number'], noPo: ['بدون Route', 'No route'],
@@ -153,7 +155,7 @@ async function doSync() {
     if (id !== at) { queueSync(); return false; }
     const r = await api('sync', { id: at, items });
     online = true; stale = false;
-    Object.assign(cfg, { emails: r.settings.emails, auto: r.settings.auto }); saveCfg();
+    Object.assign(cfg, { emails: r.settings.emails, auto: r.settings.auto, anyTo: !!r.settings.to }); saveCfg();
     if (r.prev) store.set('r.' + r.prev.id, r.prev.items);
     if (id !== at) return false;
     prev = r.prev || localPrev();
@@ -178,14 +180,14 @@ async function flushOutbox() {
   }
 }
 const b64 = blob => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.onerror = no; f.readAsDataURL(blob); });
-async function mail({ id: rid, r, token }) {
+async function mail({ id: rid, r, token, to }) {
   const its = rid === id ? items : store.get('r.' + rid, null) || (await api('report', { id: rid })).items, rep = { id: rid, items: its };
-  const a = await api('send', { id: rid, token, part: r === 'all' ? '' : S.roundName(rid, r), pdf: await b64(await S.toPDF(rep, roundsOf(rep, r))) }, 60000);
+  const a = await api('send', { id: rid, token, to: to || undefined, part: r === 'all' ? '' : S.roundName(rid, r), pdf: await b64(await S.toPDF(rep, roundsOf(rep, r))) }, 60000);
   return a.sent.join(', ');
 }
-async function sendMail(rid, r) {
-  if (!cfg.emails.length) return toast(t('noAddr'));
-  const job = { id: rid, r, token: uid() }; // the same token on a retry, so an email is never sent twice
+async function sendMail(rid, r, to) { // to: chosen addresses, or nothing for all the saved ones
+  if (!to && !cfg.emails.length) return toast(t('noAddr'));
+  const job = { id: rid, r, to, token: uid() }; // the same token on a retry, so an email is never sent twice
   toast(t('sending'), 60000);
   if (rid === id) await sync();
   try { toast(t('sent') + ' ' + await mail(job), 5000); }
@@ -196,7 +198,7 @@ async function sendMail(rid, r) {
 }
 
 /* ---- Moving between screens; the position and the unsaved entry are kept ---- */
-const saveNav = () => store.set('nav', stack.filter(n => n.v !== 'report' || n.id === id));
+const saveNav = () => store.set('nav', stack.filter(n => !['report', 'mail'].includes(n.v) || n.id === id));
 function push(n) { dupOk = ''; stack.push(n); saveNav(); render(true); }
 function pop() { dupOk = ''; if (stack.length > 1) stack.pop(); saveNav(); render(true); }
 function swap(n) { dupOk = ''; stack[stack.length - 1] = n; saveNav(); render(true); }
@@ -324,6 +326,32 @@ const roundTag = r => {
   return m > 45 ? `${t('inTime')} <span class="num">${Math.floor(m / 60)}:${pad2(m % 60)}</span>` : m > -90 ? t('now') : S.usedRound(items, r) ? t('open') : t('late');
 };
 
+/* ---- Email addresses ---- */
+const addrField = (n, act) => `<label for="addr">${t('mailNew')}</label><div class="addr"><input id="addr" data-f="addr" class="num" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com" value="${esc(n.addr || '')}">${btn(act, t('add'), 'primary')}</div>`;
+const emailBox = n => `<p class="mute">${t('mailListHelp')}</p>${cfg.emails.map(a => `<div class="row"><span class="num">${esc(a)}</span>${btn('addrDel', t('del'), 'danger', a)}</div>`).join('')}${addrField(n, 'addrAdd')}
+    <p style="margin-top:14px">${btn('autoSet', `${cfg.auto ? '☑' : '☐'} ${t('auto')}`, 'wide').replace('<button', `<button role="checkbox" aria-checked="${!!cfg.auto}"`)}</p>`;
+function typedAddresses() { // [] when nothing is typed, null when it is not an address
+  const list = (nav().addr || '').split(/[\s,;]+/).filter(Boolean);
+  if (list.some(a => !/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(a))) { toast(t('badMail')); return null; }
+  return list;
+}
+async function saveAddresses(emails, auto) {
+  try { const r = await api('settings', { emails: [...new Set(emails)], auto }); Object.assign(cfg, { emails: r.emails, auto: r.auto }); saveCfg(); nav().addr = ''; saveNav(); render(); toast(t('saved')); }
+  catch (e) { if (e.status === 401) { needPin = true; render(); } else toast(t(e.status === 400 ? 'badMail' : 'needNet')); }
+}
+
+/* ---- The report as a file. An iPhone opens its menu only right after a tap, so the file is made as soon as the report is shown ---- */
+let made = { key: '', file: null };
+function reportFile() {
+  const key = document.querySelector('.sheets')?.innerHTML || '';
+  if (made.key !== key || !key) made = { key, file: pdfFile() };
+  return made.file;
+}
+async function handOver() { // true when the phone took it
+  try { await navigator.share({ files: [await reportFile()] }); return true; }
+  catch (e) { if (e.name === 'NotAllowedError') toast(t('tapAgain'), 5000); else if (e.name !== 'AbortError') return false; return true; }
+}
+
 /* ---- Screens ---- */
 const VIEWS = {
   start() {
@@ -391,8 +419,13 @@ const VIEWS = {
     if (n.r !== 'all' && !have.includes(n.r)) n.r = have[have.length - 1];
     const canShare = !hosted && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] });
     return head(t('report'), idText(n.id)) + `<div class="body" style="flex:none"><div class="seg" style="margin-bottom:12px">${have.map(r => btn('repRound', num(S.roundName(n.id, r)), n.r === r ? 'on' : '', r)).join('')}${have.length > 1 ? btn('repRound', t('allChecks'), n.r === 'all' ? 'on' : '', 'all') : ''}</div>
-    <div class="two">${hosted ? '' : btn('print', t('print'), 'primary')}${cfg.api ? btn('email', t('email'), 'go') : ''}${btn('pdf', t('pdf'), hosted ? 'primary' : '')}${canShare ? btn('share', t('share')) : ''}${btn('zoom', t('zoom'))}${n.id === id && n.r !== 'all' ? btn('round', t('editCheck'), '', n.r + '!') : ''}</div><p class="mute" style="margin-top:12px">${t('signHelp')}</p></div>
+    <div class="two">${hosted ? '' : btn('print', t('print'), 'primary')}${cfg.api ? btn('email', t('email'), 'go') : ''}${btn('pdf', t('pdf'), hosted ? 'primary' : '')}${canShare ? btn('share', t('share')) : ''}${btn('zoom', t('zoom'))}${n.id === id && n.r !== 'all' ? btn('round', t('editCheck'), '', n.r + '!') : ''}</div><p class="mute" style="margin-top:12px">${S.ios && !hosted ? t('iosHint') + ' ' : ''}${t('signHelp')}</p></div>
     <div class="sheets${zoom ? ' zoom' : ''}">${S.toSVG(rep, roundsOf(rep, n.r))}</div>`;
+  },
+  mail(n) { // the saved addresses are chosen from the start; others can be added for this one email
+    const all = [...new Set([...cfg.emails, ...(cfg.recent || []), ...n.to])];
+    return head(t('email'), idText(n.id)) + `<div class="body"><h2>${t('mailTo')}</h2>${all.length ? `<div class="chips">${all.map(a => btn('mailPick', `<span class="num">${n.to.includes(a) ? '✓ ' : ''}${esc(a)}</span>`, n.to.includes(a) ? 'on' : '', a).replace('<button', `<button aria-pressed="${n.to.includes(a)}"`)).join('')}</div>` : ''}
+    ${addrField(n, 'mailAdd')}<p style="margin-top:22px">${btn('mailSend', `${t('sendNow')} (${n.to.length})`, 'go wide big')}</p></div>`;
   },
   reset({ ask }) {
     const name = x => x === 'shift' ? t('resetShift') : x === 'all' ? t('resetAll') : `${t('resetRound')} ${roundText(+x)}`;
@@ -408,13 +441,12 @@ const VIEWS = {
     return head(t('settings')) + `<div class="body"><div class="seg">${btn('lang', 'العربية', cfg.lang === 'ar' ? 'on' : '', 'ar')}${btn('lang', 'English', cfg.lang === 'en' ? 'on' : '', 'en')}</div>
     <h2>${t('types')}</h2>${c.types.map(y => ({ x: typeName(y), y })).map(({ x, y }) => `<div class="row"><span><bdi>${esc(x)}</bdi>${S.OUT ? `<br><small class="mute">${y.sets.length ? temps(y.sets) : t('dry')}</small>` : ''}</span>${original(x) ? '' : btn('delType', t(n.sure === x ? 'sure' : 'del'), 'danger', x)}</div>`).join('')}<p style="margin-top:10px">${btn('newType', t('newType'), 'wide', 'settings')}</p>
     <h2>${t('fuelSet')}</h2><p class="mute">${t('fuelHelp')}</p>${['tank', 'warm', 'cold', 'low'].map(k => field(k, c.fuel[k])).join('')}<p style="margin-top:14px">${btn('saveFuel', t('save'), 'go wide')}</p>
-    ${cfg.api ? `<h2>${t('email')}</h2><label for="emails">${t('emails')}</label><textarea id="emails" data-f="emails" class="num" inputmode="email" autocapitalize="off" spellcheck="false">${esc(n.emails ?? cfg.emails.join('\n'))}</textarea>
-    <label class="check"><input type="checkbox" id="auto" data-f="auto"${(n.auto ?? cfg.auto) ? ' checked' : ''}>${t('auto')}</label><p style="margin-top:14px">${btn('saveMail', t('save'), 'go wide')}</p>
+    ${cfg.api ? `<h2>${t('emails')}</h2>${emailBox(n)}
     <h2>${t('staff')}</h2><p class="mute num" style="overflow-wrap:anywhere">${esc(staffLink())}</p><p style="margin-top:10px">${btn('copyLink', t('copy'), 'wide')}</p><p style="margin-top:8px">${btn('disconnect', t('disconnect'), 'danger quiet wide')}</p>`
     : hosted ? `<p style="margin-top:20px" class="mute">${t('trial')}</p>` : `<h2>Google</h2><label for="gurl">${t('gurl')}</label><input id="gurl" data-f="gurl" class="num" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(n.gurl || '')}"><p style="margin-top:14px">${btn('connect', t('connect'), 'go wide')}</p>`}</div>`;
   },
 };
-const anywhere = ['start', 'history', 'settings', 'report', 'newType'];
+const anywhere = ['start', 'history', 'settings', 'report', 'mail', 'newType'];
 function render(top) {
   document.documentElement.lang = cfg.lang; document.documentElement.dir = cfg.lang === 'ar' ? 'rtl' : 'ltr';
   if (needPin) { app.innerHTML = `<header><h1>${t('title')}</h1></header><form class="body" data-go="pin"><label for="pin">${t('pin')}</label><input id="pin" type="password" autocomplete="current-password"><p style="margin-top:14px"><button class="go wide">${t('enter')}</button></p><p style="margin-top:8px">${btn('disconnect', t('cancel'), 'quiet wide')}</p></form>`; return; }
@@ -422,6 +454,7 @@ function render(top) {
   if (!VIEWS[nav().v]) stack = [{ v: id ? 'home' : 'start' }];
   while (stack.length > 1 && gonePlace(nav())) stack.pop(); // another phone may have changed it meanwhile
   app.innerHTML = VIEWS[nav().v](nav());
+  if (S.ios && nav().v === 'report') setTimeout(reportFile, 60);
   if (top) window.scrollTo(0, 0);
 }
 const gonePlace = n => n.v === 'walk' ? !pending(n.r).some(x => tidOf(x) === n.tid) : n.v === 'edit' || (n.v === 'step' && n.tid) ? !tr(n.tid) : false;
@@ -571,17 +604,30 @@ const ACT = {
       if (nav().v === 'report' && nav().id === x) render(); return; }
     push({ v: 'report', id: x, r: 'all' });
   },
-  email() { sendMail(nav().id, nav().r); },
-  print() { window.print(); },
+  email() { push({ v: 'mail', id: nav().id, r: nav().r, to: [...cfg.emails] }); },
+  mailPick(x) { const n = nav(); n.to = n.to.includes(x) ? n.to.filter(a => a !== x) : [...n.to, x]; saveNav(); render(); },
+  mailAdd() { const n = nav(), list = typedAddresses(); if (!list) return false; n.to = [...new Set([...n.to, ...list])]; n.addr = ''; saveNav(); render(); return true; },
+  mailSend() {
+    if (!ACT.mailAdd()) return;
+    const { id: rid, r, to } = nav(), usual = to.length === cfg.emails.length && to.every(a => cfg.emails.includes(a));
+    if (!to.length) return toast(t('pickOne'));
+    if (!usual && !cfg.anyTo) return toast(t('oldCode'), 7000);
+    cfg.recent = [...new Set([...to.filter(a => !cfg.emails.includes(a)), ...(cfg.recent || [])])].filter(a => !cfg.emails.includes(a)).slice(0, 6); saveCfg();
+    pop(); sendMail(rid, r, usual ? null : to);
+  },
+  addrAdd() { const list = typedAddresses(); if (list && list.length) saveAddresses([...cfg.emails, ...list], !!cfg.auto); },
+  addrDel(x) { saveAddresses(cfg.emails.filter(a => a !== x), !!cfg.auto); },
+  autoSet() { saveAddresses(cfg.emails, !cfg.auto); },
+  async print() { if (!S.ios || !navigator.canShare || !await handOver()) window.print(); },
   zoom() { zoom = !zoom; render(); },
   async pdf() {
     try {
-      const f = await pdfFile();
+      const f = await reportFile();
       if (hosted) { const d = await window.claude.use('downloads'); if (!d) return toast(t('noFile')); await d.save({ filename: f.name, data: f }); return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     } catch (e) { if (e.code !== 'declined') toast(t('noFile')); }
   },
-  async share() { try { await navigator.share({ files: [await pdfFile()], title: 'Temp Check' }); } catch (e) { if (e.name !== 'AbortError') toast(t('noFile')); } },
+  async share() { if (!await handOver()) toast(t('noFile')); },
   settings() { push({ v: 'settings' }); },
   reset() { push({ v: 'reset' }); },
   askReset(x) { push({ v: 'reset', ask: x }); },
@@ -606,12 +652,6 @@ const ACT = {
     }
     goHome(); toast(t('resetDone'));
   },
-  async saveMail() {
-    const n = nav(), emails = (n.emails ?? cfg.emails.join('\n')).split(/[\s,;]+/).filter(Boolean);
-    if (emails.some(e => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))) return toast(t('badMail'));
-    try { const r = await api('settings', { emails, auto: n.auto ?? cfg.auto }); Object.assign(cfg, { emails: r.emails, auto: r.auto }); saveCfg(); toast(t('saved')); }
-    catch (e) { if (e.status === 401) { needPin = true; render(); } else toast(t(e.status === 400 ? 'badMail' : 'needNet')); }
-  },
   connect() { const x = apiId((nav().gurl || '').trim()); if (!x) return toast(t('badLink')); Object.assign(cfg, { api: x, pin: '' }); saveCfg(); needPin = true; render(true); },
   disconnect() { Object.assign(cfg, { api: '', pin: '', emails: [], outbox: [] }); saveCfg(); location.hash = ''; needPin = false; online = true; render(true); },
   async copyLink() { try { await navigator.clipboard.writeText(staffLink()); toast(t('copied')); } catch { toast(t('noFile')); } },
@@ -631,6 +671,7 @@ app.addEventListener('input', e => {
   nav()[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value.slice(0, 500); saveNav();
 });
 document.addEventListener('keydown', e => { // a real keyboard works too
+  if (e.target.id === 'addr' && e.key === 'Enter') { e.preventDefault(); return e.target.nextElementSibling.click(); }
   if (/INPUT|TEXTAREA/.test(e.target.tagName) || !document.getElementById('show')) return;
   const temp = nav().v === 'step' && isTemp(nav().s);
   if (/^\d$/.test(e.key) || (temp && /^[-.]$/.test(e.key))) ACT.key(e.key); else if (e.key === 'Backspace') ACT.key('back'); else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') ACT.enter(); else return;

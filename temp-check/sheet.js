@@ -139,7 +139,7 @@
   const r2 = n => Math.round(n * 100) / 100;
   const toSVG = (report, rounds) => svgOf(layout(report, rounds)), toPDF = (report, rounds) => pdfOf(layout(report, rounds));
   function svgOf(pages) {
-    return pages.map(ops => `<svg class="sheet" viewBox="12 12 ${W - 24} ${H - 24}" direction="ltr" font-family="Arial, Helvetica, sans-serif" role="img" aria-label="${TITLE}"><rect width="${W}" height="${H}" fill="#fff"/>` + ops.map(o => {
+    return pages.map(ops => `<svg class="sheet" viewBox="24 24 ${W - 48} ${H - 48}" direction="ltr" font-family="Arial, Helvetica, sans-serif" role="img" aria-label="${TITLE}"><rect width="${W}" height="${H}" fill="#fff"/>` + ops.map(o => {
       if (o[0] === 'rect') return `<rect x="${r2(o[1])}" y="${r2(o[2])}" width="${r2(o[3])}" height="${r2(o[4])}" fill="${o[5]}"/>`;
       if (o[0] === 'line') return `<line x1="${r2(o[1])}" y1="${r2(o[2])}" x2="${r2(o[3])}" y2="${r2(o[4])}" stroke="${o[6]}" stroke-width="${o[5]}"/>`;
       const s = o[5];
@@ -157,6 +157,7 @@
       for (const o of ops) {
         if (o[0] === 'rect') { g.fillStyle = o[5]; g.fillRect(o[1], o[2], o[3], o[4]); }
         else if (o[0] === 'line') { g.strokeStyle = o[6]; g.lineWidth = o[5]; g.beginPath(); g.moveTo(o[1], o[2]); g.lineTo(o[3], o[4]); g.stroke(); }
+        else if (o[0] === 'round') { g.strokeStyle = INK; g.lineWidth = 1; g.beginPath(); g.roundRect(o[1], o[2], o[3], o[4], 9); g.stroke(); } // on the yard sheet, when the monitor prints a whole day
         else {
           const s = o[5]; g.fillStyle = s.c || '#111'; g.font = `${s.b ? 'bold ' : ''}${o[4]}px Arial, Helvetica, sans-serif`; g.textAlign = s.a ? 'center' : 'left';
           g.fillText(o[1], o[2], o[3]);
@@ -185,5 +186,13 @@
     return new Blob(parts, { type: 'application/pdf' });
   }
 
-  root.Sheet = { OUT, DEFAULT, deg, same, mark, live, list, merge, val, setupOf, active, usedRound, burn, fuelNow, roundAt, roundName, layout, toSVG, toPDF, svgOf, pdfOf, width, esc };
+  /* ---- Printing. A computer prints the page itself, on the whole Letter sheet. An iPhone cuts web pages up as it likes,
+     so there the finished PDF is handed to the phone, whose menu has Print. ---- */
+  const apple = !!root.document && /^Apple/.test(navigator.vendor), ios = apple && navigator.maxTouchPoints > 1;
+  if (root.document) {
+    document.documentElement.classList.add(ios ? 'ios' : apple ? 'mac' : 'full');
+    if (!apple && !document.getElementById('paper')) document.head.insertAdjacentHTML('beforeend', '<style id="paper">@page{size:letter;margin:0}</style>');
+  }
+
+  root.Sheet = { ios, OUT, DEFAULT, deg, same, mark, live, list, merge, val, setupOf, active, usedRound, burn, fuelNow, roundAt, roundName, layout, toSVG, toPDF, svgOf, pdfOf, width, esc };
 })(globalThis);

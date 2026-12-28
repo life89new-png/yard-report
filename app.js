@@ -18,6 +18,7 @@ const TEXT = {
   prevHead: ['من التقرير السابق – اختر الموجود', 'From the last report – tap what is still here'], prevElse: ['كانت بمكان آخر بالساحة', 'Was elsewhere in the yard'], badHead: ['التريلات الثابتة والسابقة – اختر الموجود', 'Known trailers – tap what is here'], allBad: ['اختيار كل Bad Plastic', 'Select all Bad Plastic'], addSel: ['إدخال المختار', 'Add selected'],
   dup: ['الرقم مسجّل مسبقاً في', 'Already recorded at'], again: ['اضغط مرة ثانية للإدخال', 'Press again to add it anyway'], added: ['تمت الإضافة', 'Added'], saved: ['تم الحفظ', 'Saved'], deleted: ['تم الحذف', 'Deleted'],
   total: ['المجموع', 'Total'], reserve: ['Reserve Trailer', 'Reserve trailer'], note: ['ملاحظة', 'Note'], power: ['Power Outage', 'Power outage'], noteText: ['المعلومات', 'Details'], otherTitle: ['اسم الشيء', 'What is it?'],
+  numHelp: ['كل رقم = تريلا فاضية واحدة، ويُكتب بصف الفاضي على التقرير.', 'Each number is one empty trailer, written in the Empty row of the report.'], countHelp: ['عدد التريلات الفاضية بدون أرقام. إذا أدخلت الأرقام لا تعدّها هنا مرة ثانية.', 'Empty trailers without numbers. Do not count the ones whose number you entered.'],
   numOpt: ['رقم التريلا (اختياري)', 'Trailer number (optional)'], fillOne: ['اكتب المعلومات أولاً', 'Enter the details first'],
   review: ['إنهاء التقرير', 'Finish report'], preview: ['عرض التقرير', 'View report'], missing: ['مناطق لم تنتهِ', 'Areas not finished'], unconf: ['تريلات من الشفت السابق لم يتم تأكيدها', 'Last shift’s trailers not confirmed'],
   unconfHelp: ['ستُعتبر خارج الساحة ولن تظهر للشفت القادم.', 'They count as gone and will not be offered to the next shift.'], allGood: ['كل شيء مكتمل.', 'Everything is complete.'], finishNow: ['إنهاء وإرسال', 'Finish and send'], finishOnly: ['إنهاء', 'Finish'],
@@ -27,7 +28,7 @@ const TEXT = {
   checkLink: ['فحص رابط Google', 'Check the Google link'], checkHelp: ['إذا لم يتصل، افتح الفحص. الصحيح أن تظهر صفحة فيها: "ready":true', 'If it does not connect, open the check. A working link shows a page with: "ready":true'],
   checking: ['جاري الاتصال…', 'Connecting…'], noReach: ['لم يصل إلى Google. تأكد من الشبكة، ومن أن النشر على Anyone', 'Could not reach Google. Check the signal, and that the script is deployed for Anyone'],
   noAddr: ['أضف إيميل من الإعدادات أولاً', 'Add an email address in Settings first'], mailFail: ['فشل إرسال الإيميل', 'The email could not be sent'],
-  emails: ['الإيميلات (إيميل بكل سطر)', 'Email addresses (one per line)'], auto: ['إرسال نسخة تلقائياً عند الانتهاء', 'Send a copy automatically when finished'], badMail: ['إيميل غير صحيح', 'That email address is not valid'], needNet: ['يلزم اتصال بالشبكة', 'This needs a connection'],
+  emails: ['إيميلات التقارير', 'Email addresses for the reports'], auto: ['إرسال نسخة تلقائياً عند الانتهاء', 'Send a copy automatically when finished'], badMail: ['إيميل غير صحيح', 'That email address is not valid'], needNet: ['يلزم اتصال بالشبكة', 'This needs a connection'],
   trial: ['نسخة تجربة: البيانات محفوظة على هذا الجهاز فقط، والإيميل والطباعة يعملان بعد الربط مع Google.', 'Trial copy: data stays on this device only. Email and printing work once it is connected to Google.'],
   local: ['غير مربوط بـ Google: البيانات على هذا الجهاز فقط. اربطه من الإعدادات.', 'Not connected to Google: data stays on this device only. Connect it in Settings.'], pin: ['رمز الدخول', 'Access code'], pinBad: ['الرمز غير صحيح', 'Wrong code'], pinLock: ['محاولات كثيرة، انتظر ١٠ دقائق', 'Too many tries, wait 10 minutes'], enter: ['دخول', 'Enter'],
   reset: ['إعادة ضبط', 'Reset'], resetPick: ['شو بدك تمسح؟', 'What do you want to clear?'], resetAll: ['كل إدخالات هذا الشفت', 'Everything in this shift'], resetWipe: ['مسح كل التقارير والبدء من جديد', 'Delete all reports and start over'],
@@ -40,6 +41,8 @@ const TEXT = {
   doorTaken: ['الباب موجود عند', 'That door already belongs to'], doorBad: ['اكتب رقم باب صحيح', 'Enter a door number'], doorMax: ['الورقة تتسع لـ 8 أبواب لكل شركة', 'The sheet holds 8 doors for each company'], nameBad: ['اكتب الاسم', 'Enter the name'], pickArea: ['اختر المنطقة', 'Choose the area'],
   offline: ['بدون اتصال – محفوظ على الجهاز', 'Offline – saved on this phone'], shiftOver: ['هذا تقرير شفت سابق. بدك تبدأ شفت جديد؟', 'This report is from an earlier shift. Start a new one?'], none: ['لا يوجد', 'None yet'],
   full: ['ذاكرة الجهاز ممتلئة، لم يتم الحفظ', 'This phone’s storage is full, not saved'], loadFail: ['تعذّر فتح التقرير', 'The report could not be opened'], trailers: ['تريلا', 'trailers'], finished: ['مكتمل', 'finished'], unfinished: ['غير مكتمل', 'not finished'], noFile: ['تعذّر حفظ الملف', 'The file could not be saved'],
+  mailTo: ['لمين بدك ترسله؟', 'Who should get it?'], mailNew: ['إضافة إيميل', 'Add an address'], sendNow: ['إرسال', 'Send'], pickOne: ['اختر إيميل واحد على الأقل', 'Choose at least one address'], oldCode: ['الإرسال لعناوين مختارة يحتاج نسخة Code.gs الجديدة في Google', 'Sending to chosen addresses needs the new Code.gs in Google'],
+  mailListHelp: ['كل تقرير يُرسل لكل هذه الإيميلات. أضف قد ما بدك (حتى 20).', 'Every report goes to all of these addresses. Add as many as you need (up to 20).'], iosHint: ['للطباعة من الآيفون: اضغط طباعة، ثم اختر Print (طباعة) من القائمة.', 'To print from an iPhone: press Print, then choose Print in the menu.'], tapAgain: ['الملف جاهز. اضغط مرة ثانية.', 'The file is ready. Press again.'],
 };
 const t = k => TEXT[k][cfg.lang === 'ar' ? 0 : 1];
 
@@ -152,7 +155,7 @@ async function doSync() {
     if (id !== at) { queueSync(); return false; }
     const r = await api('sync', { id: at, items });
     online = true;
-    Object.assign(cfg, { emails: r.settings.emails, auto: r.settings.auto }); saveCfg();
+    Object.assign(cfg, { emails: r.settings.emails, auto: r.settings.auto, anyTo: !!r.settings.to }); saveCfg();
     if (r.prev) { store.set('r.' + r.prev.id, r.prev.items); }
     if (id !== at) return false;
     const prevChanged = JSON.stringify(prev) !== JSON.stringify(r.prev || localPrev());
@@ -171,33 +174,33 @@ async function doSync() {
   }
 }
 async function flushOutbox() {
-  for (const { id: rid, token } of [...cfg.outbox]) {
-    try { const to = await mail(rid, token); toast(t('sent') + ' ' + to); }
+  for (const { id: rid, token, to: list } of [...cfg.outbox]) {
+    try { const to = await mail(rid, token, list); toast(t('sent') + ' ' + to); }
     catch (e) { if (!e.status) return; toast(t('mailFail')); }
     cfg.outbox = cfg.outbox.filter(x => x.token !== token); saveCfg();
   }
 }
 const b64 = blob => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.onerror = no; f.readAsDataURL(blob); });
-async function mail(rid, token) {
+async function mail(rid, token, to) {
   const its = rid === id ? items : store.get('r.' + rid, null) || (await api('report', { id: rid })).items;
-  const r = await api('send', { id: rid, token, pdf: await b64(await S.toPDF({ id: rid, items: its })) }, 60000);
+  const r = await api('send', { id: rid, token, to: to || undefined, pdf: await b64(await S.toPDF({ id: rid, items: its })) }, 60000);
   return r.sent.join(', ');
 }
-async function sendMail(rid) {
-  if (!cfg.emails.length) return toast(t('noAddr'));
+async function sendMail(rid, to) { // to: chosen addresses, or nothing for all the saved ones
+  if (!to && !cfg.emails.length) return toast(t('noAddr'));
   const token = uid(); // the same token on a retry, so an email is never sent twice
   toast(t('sending'), 60000);
   if (rid === id) await sync();
-  try { toast(t('sent') + ' ' + await mail(rid, token), 5000); }
+  try { toast(t('sent') + ' ' + await mail(rid, token, to), 5000); }
   catch (e) {
     if (e.status) return toast(t('mailFail') + ' (' + e.message + ')', 6000);
-    cfg.outbox.push({ id: rid, token });
+    cfg.outbox.push({ id: rid, token, to });
     saveCfg(); toast(t('queued'), 5000);
   }
 }
 
 /* ---- Moving between screens; the position and the unsaved number are kept ---- */
-const saveNav = () => store.set('nav', stack.filter(n => n.v !== 'report' || n.id === id));
+const saveNav = () => store.set('nav', stack.filter(n => !['report', 'mail'].includes(n.v) || n.id === id));
 function push(n) { dupOk = ''; stack.push(n); saveNav(); render(true); }
 function pop() { dupOk = ''; if (stack.length > 1) stack.pop(); saveNav(); render(true); }
 function swap(n) { dupOk = ''; stack[stack.length - 1] = n; saveNav(); render(true); }
@@ -217,6 +220,7 @@ function whereIs(n, except) {
   for (const r of S.live(items)) if (r.n === n && r.key !== except) {
     if (r.key.startsWith('door:')) return doorName(r.key.slice(5));
     if (r.key.startsWith('e:')) return `${siteName(r.site)} – ${L().company(r.co).name}`;
+    if (r.key.startsWith('c:')) return `${siteName(r.site)} – ${L().company(r.k).name} – Empty`;
   }
   return '';
 }
@@ -227,7 +231,7 @@ function offered(co) {
   return co !== 'yard' ? old : [...L().def.bad.filter(n => !known.has(n)).map(n => ({ key: 'fix:' + n, co, cat: S.BAD, n, site: 'yard' })), ...old];
 }
 const hereNow = n => entriesNow().some(r => r.n === n);
-const entriesNow = () => S.live(items).filter(r => r.key.startsWith('e:') || r.key.startsWith('door:'));
+const entriesNow = () => S.live(items).filter(r => r.key.startsWith('e:') || r.key.startsWith('door:') || (r.key.startsWith('c:') && r.n));
 const unconfirmed = () => prevEntries().filter(r => !hereNow(r.n));
 const coEntries = (co, site) => S.entries(items).filter(r => r.co === co && r.site === site);
 const label = r => r.cat === 'Other' ? r.txt : L().loadName(r.co, r.cat);
@@ -262,9 +266,36 @@ function loadBody(n) { // adding loaded trailers: last shift's list, kind of loa
     + (n.cat === 'Other' ? `<label for="txt">${t('whatLoad')}</label><input id="txt" data-f="txt" value="${esc(n.txt || '')}" autocomplete="off">` : '')
     + (mine.length ? `<h2>${t('recorded')} (${mine.length})</h2><div class="chips">${mine.map(r => btn('edit', `<span class="num">${esc(r.n)}</span>${label(r) ? `<small>${esc(label(r))}</small>` : ''}`, n.edit === r.key ? 'on' : '', r.key)).join('')}</div>` : '');
 }
+const hasNumbers = k => k !== 'out' && !k.includes('.'); // a company's empties: a count, trailer numbers, or both
 function countBody(n) {
   const list = S.counts(items, n.k);
-  return `<div class="door"><b class="num">${S.total(items, n.k)}</b><span>${t('total')}</span></div>` + (list.length ? `<div class="chips">${list.map(r => btn('edit', `<span class="num">${r.q}</span>${siteName(r.site) ? `<small><bdi>${esc(siteName(r.site))}</bdi></small>` : ''}`, n.edit === r.key ? 'on' : '', r.key)).join('')}</div>` : '');
+  return `<div class="door"><b class="num">${S.total(items, n.k)}</b><span>${t('total')}</span></div>` + (list.length ? `<div class="chips">${list.map(r => btn('edit', `<span class="num">${r.n ? '# ' + esc(r.n) : r.q}</span>${siteName(r.site) ? `<small><bdi>${esc(siteName(r.site))}</bdi></small>` : ''}`, n.edit === r.key ? 'on' : '', r.key)).join('')}</div>` : '');
+}
+
+/* ---- Email addresses ---- */
+const addrField = (n, act) => `<label for="addr">${t('mailNew')}</label><div class="addr"><input id="addr" data-f="addr" class="num" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com" value="${esc(n.addr || '')}">${btn(act, t('add'), 'primary')}</div>`;
+const emailBox = n => `<p class="mute">${t('mailListHelp')}</p>${cfg.emails.map(a => `<div class="row"><span class="num">${esc(a)}</span>${btn('addrDel', t('del'), 'danger', a)}</div>`).join('')}${addrField(n, 'addrAdd')}
+    <p style="margin-top:14px">${btn('autoSet', `${cfg.auto ? '☑' : '☐'} ${t('auto')}`, 'wide').replace('<button', `<button role="checkbox" aria-checked="${!!cfg.auto}"`)}</p>`;
+function typedAddresses() { // [] when nothing is typed, null when it is not an address
+  const list = (nav().addr || '').split(/[\s,;]+/).filter(Boolean);
+  if (list.some(a => !/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(a))) { toast(t('badMail')); return null; }
+  return list;
+}
+async function saveAddresses(emails, auto) {
+  try { const r = await api('settings', { emails: [...new Set(emails)], auto }); Object.assign(cfg, { emails: r.emails, auto: r.auto }); saveCfg(); nav().addr = ''; saveNav(); render(); toast(t('saved')); }
+  catch (e) { if (e.status === 401) { needPin = true; render(); } else toast(t(e.status === 400 ? 'badMail' : 'needNet')); }
+}
+
+/* ---- The report as a file. An iPhone opens its menu only right after a tap, so the file is made as soon as the report is shown ---- */
+let made = { key: '', file: null };
+function reportFile() {
+  const key = document.querySelector('.sheets')?.innerHTML || '';
+  if (made.key !== key || !key) made = { key, file: pdfFile() };
+  return made.file;
+}
+async function handOver() { // true when the phone took it
+  try { await navigator.share({ files: [await reportFile()] }); return true; }
+  catch (e) { if (e.name === 'NotAllowedError') toast(t('tapAgain'), 5000); else if (e.name !== 'AbortError') return false; return true; }
 }
 
 /* ---- Screens ---- */
@@ -318,7 +349,7 @@ const VIEWS = {
   count(n) {
     const [g, sub] = n.k.split('.');
     const title = g === 'out' ? 'Out Carrier' : sub ? (g === 'kempty' ? 'Kroger Empty' : 'Kroger Salvage') : L().company(n.k).name + ' – Empty';
-    return head(title, siteName(n.site)) + `<div class="body">${sub ? `<div class="seg">${[['multi', 'Multi'], ['dry', 'Dry Van']].map(([k, x]) => btn('kind', `${x} (${S.total(items, g + '.' + k)})`, sub === k ? 'on' : '', g + '.' + k)).join('')}</div>` : ''}${countBody(n)}</div>` + pad(t('howMany'), n.edit ? t('save') : t('add'), n.edit ? editActs() : btn('finishCount', t('finish'), 'go'));
+    return head(title, siteName(n.site)) + `<div class="body">${sub ? `<div class="seg">${[['multi', 'Multi'], ['dry', 'Dry Van']].map(([k, x]) => btn('kind', `${x} (${S.total(items, g + '.' + k)})`, sub === k ? 'on' : '', g + '.' + k)).join('')}</div>` : ''}${hasNumbers(n.k) ? `<div class="seg">${btn('mode', t('howMany'), n.mode ? '' : 'on')}${btn('mode', t('trailer'), n.mode ? 'on' : '', 'n')}</div><p class="mute" style="margin-top:8px">${t(n.mode ? 'numHelp' : 'countHelp')}</p>` : ''}${countBody(n)}</div>` + pad(t(n.mode ? 'trailer' : 'howMany'), n.edit ? t('save') : t('add'), n.edit ? editActs() : btn('finishCount', t('finish'), 'go'));
   },
   more() {
     const xs = S.extras(items);
@@ -342,8 +373,13 @@ const VIEWS = {
     const rep = n.id === id ? { id, items } : viewing;
     if (!rep) return head(idText(n.id)) + '<div class="body">…</div>';
     const canShare = !hosted && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] });
-    return head(idText(n.id)) + `<div class="body" style="flex:none"><div class="two">${cfg.api ? btn('email', t('email'), 'go') : ''}${hosted ? '' : btn('print', t('print'), 'primary')}${btn('pdf', t('pdf'))}${canShare ? btn('share', t('share')) : ''}${btn('zoom', t('zoom'))}${n.fin ? btn('toStart', t('newShift')) : ''}</div></div>
+    return head(idText(n.id)) + `<div class="body" style="flex:none"><div class="two">${cfg.api ? btn('email', t('email'), 'go') : ''}${hosted ? '' : btn('print', t('print'), 'primary')}${btn('pdf', t('pdf'))}${canShare ? btn('share', t('share')) : ''}${btn('zoom', t('zoom'))}${n.fin ? btn('toStart', t('newShift')) : ''}</div>${S.ios && !hosted ? `<p class="mute" style="margin-top:10px">${t('iosHint')}</p>` : ''}</div>
     <div class="sheets${zoom ? ' zoom' : ''}">${S.toSVG(rep)}</div>`;
+  },
+  mail(n) { // the saved addresses are chosen from the start; others can be added for this one email
+    const all = [...new Set([...cfg.emails, ...(cfg.recent || []), ...n.to])];
+    return head(t('email'), idText(n.id)) + `<div class="body"><h2>${t('mailTo')}</h2>${all.length ? `<div class="chips">${all.map(a => btn('mailPick', `<span class="num">${n.to.includes(a) ? '✓ ' : ''}${esc(a)}</span>`, n.to.includes(a) ? 'on' : '', a).replace('<button', `<button aria-pressed="${n.to.includes(a)}"`)).join('')}</div>` : ''}
+    ${addrField(n, 'mailAdd')}<p style="margin-top:22px">${btn('mailSend', `${t('sendNow')} (${n.to.length})`, 'go wide big')}</p></div>`;
   },
   reset(n) {
     const names = { all: t('resetAll'), wipe: t('resetWipe') }, name = x => names[x] || siteName(x);
@@ -383,17 +419,17 @@ const VIEWS = {
   settings(n) {
     return head(t('settings')) + `<div class="body"><div class="seg">${btn('lang', 'العربية', cfg.lang === 'ar' ? 'on' : '', 'ar')}${btn('lang', 'English', cfg.lang === 'en' ? 'on' : '', 'en')}</div>
     <p style="margin-top:16px">${btn('edit0', t('editSheet'), 'primary wide')}</p>
-    ${cfg.api ? `<label for="emails">${t('emails')}</label><textarea id="emails" data-f="emails" class="num" inputmode="email" autocapitalize="off" spellcheck="false">${esc(n.emails ?? cfg.emails.join('\n'))}</textarea>
-    <label class="check"><input type="checkbox" id="auto" data-f="auto"${(n.auto ?? cfg.auto) ? ' checked' : ''}>${t('auto')}</label><p style="margin-top:14px">${btn('saveSettings', t('save'), 'go wide')}</p>` + `<h2 style="font-size:18px;margin:26px 0 6px">${t('staff')}</h2><p class="mute num" style="overflow-wrap:anywhere">${esc(staffLink())}</p><p style="margin-top:10px">${btn('copyLink', t('copy'), 'wide')}</p><p style="margin-top:8px">${btn('disconnect', t('disconnect'), 'danger quiet wide')}</p>`
+    ${cfg.api ? `<h2 style="font-size:18px;margin:26px 0 6px">${t('emails')}</h2>${emailBox(n)}` + `<h2 style="font-size:18px;margin:26px 0 6px">${t('staff')}</h2><p class="mute num" style="overflow-wrap:anywhere">${esc(staffLink())}</p><p style="margin-top:10px">${btn('copyLink', t('copy'), 'wide')}</p><p style="margin-top:8px">${btn('disconnect', t('disconnect'), 'danger quiet wide')}</p>`
     : hosted ? `<p style="margin-top:16px" class="mute">${t('trial')}</p>` : `<label for="gurl">${t('gurl')}</label><input id="gurl" data-f="gurl" class="num" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(n.gurl || '')}"><p style="margin-top:14px">${btn('connect', t('connect'), 'go wide')}</p>`}</div>`;
   },
 };
 function render(top) {
   document.documentElement.lang = cfg.lang; document.documentElement.dir = cfg.lang === 'ar' ? 'rtl' : 'ltr';
   if (needPin) { app.innerHTML = `<header><h1>${t('title')}</h1></header><form class="body" id="pinform"><label for="pin">${t('pin')}</label><input id="pin" type="password" autocomplete="current-password"><p style="margin-top:14px"><button class="go wide">${t('enter')}</button></p><p style="margin-top:8px"><button type="button" data-a="disconnect" class="quiet wide">${t('cancel')}</button></p><p class="mute" style="margin-top:22px">${t('checkHelp')}</p><p style="margin-top:8px"><a style="color:var(--link);font-weight:650" target="_blank" rel="noopener" href="https://script.google.com/macros/s/${esc(cfg.api)}/exec">${t('checkLink')}</a></p></form>`; return; }
-  if (!id && !['start', 'history', 'settings', 'report'].includes(nav().v) && !nav().v.startsWith('edit')) stack = [{ v: 'start' }];
+  if (!id && !['start', 'history', 'settings', 'report', 'mail'].includes(nav().v) && !nav().v.startsWith('edit')) stack = [{ v: 'start' }];
   if (!VIEWS[nav().v]) stack = [{ v: id ? 'home' : 'start' }];
   app.innerHTML = VIEWS[nav().v](nav());
+  if (S.ios && nav().v === 'report') setTimeout(reportFile, 60);
   if (top) { window.scrollTo(0, 0); app.querySelector('.strip .on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }
 }
 // A change arriving from another phone must not disturb someone typing text.
@@ -438,6 +474,14 @@ function saveLoad() { // returns false when something is still missing
 }
 function saveCount() {
   const n = nav();
+  if (n.mode) {
+    if (!n.draft) { toast(t('trailer')); return false; }
+    if (checkDup(n.draft, n.edit)) return false;
+    put(n.edit || 'c:' + uid(), { k: n.k, q: 1, n: n.draft, site: n.edit ? items[n.edit].site : n.site || '' });
+    toast(`${n.draft} – ${t(n.edit ? 'saved' : 'added')}`, 1300);
+    n.draft = ''; n.edit = null; saveNav(); render();
+    return true;
+  }
   if (!n.draft) { toast(t('howMany')); return false; }
   const q = Number(n.draft);
   if (q === 0 && n.edit) remove(n.edit);
@@ -551,14 +595,14 @@ const ACT = {
   salvEmpty() { push({ v: 'empties', site: 'salvage', flow: true }); },
   jump(x) { swap(stepNav(nav().site, +x)); },
   key(x) { // only the number changes; the page is not redrawn
-    const n = nav(), max = n.v === 'count' ? 4 : 12, was = !!n.draft;
+    const n = nav(), max = n.v === 'count' && !n.mode ? 4 : 12, was = !!n.draft;
     n.draft = x === 'back' ? (n.draft || '').slice(0, -1) : ((n.draft || '') + x).slice(0, max);
     saveNav();
     if (dupOk || was !== !!n.draft) { dupOk = ''; render(); } else document.getElementById('show').textContent = n.draft;
   },
   enter() {
     const n = nav();
-    if (n.v === 'count') { const many = n.k.includes('.'), edit = n.edit; if (saveCount() && !many && !edit) pop(); return; }
+    if (n.v === 'count') { const many = n.k.includes('.') || !!n.mode, edit = n.edit; if (saveCount() && !many && !edit) pop(); return; }
     if (n.v === 'load' || n.list) return saveLoad();
     const d = siteOf(n.site).steps[n.i];
     if (!n.draft) return advance();
@@ -581,11 +625,12 @@ const ACT = {
     for (const r of pick) { const rec = { co: r.co, cat: r.cat, n: r.n, site: loadSite(n) }; if (r.txt) rec.txt = r.txt; put('e:' + uid(), rec); }
     n.sel = []; saveNav(); render(); toast(`${pick.length} – ${t('added')}`);
   },
-  edit(x) { const n = nav(), r = items[x]; n.edit = x; dupOk = ''; if (n.v === 'count') n.draft = String(r.q); else Object.assign(n, { draft: r.n, cat: r.cat, txt: r.txt || '' }); saveNav(); render(); },
+  edit(x) { const n = nav(), r = items[x]; n.edit = x; dupOk = ''; if (n.v === 'count') { n.mode = r.n ? 'n' : ''; n.draft = r.n || String(r.q); } else Object.assign(n, { draft: r.n, cat: r.cat, txt: r.txt || '' }); saveNav(); render(); },
   del() { const n = nav(); remove(n.edit); ACT.cancelEdit(); toast(t('deleted')); },
   cancelEdit() { const n = nav(); n.edit = null; n.draft = ''; dupOk = ''; saveNav(); render(); },
   finishLoad() { const n = nav(); if ((n.sel || []).length) ACT.addSel(); if (n.draft && !saveLoad()) return; pop(); },
   siteDone() { finishSite(nav().site); },
+  mode(x) { const n = nav(); if ((n.mode || '') === x) return; Object.assign(n, { mode: x, edit: null, draft: '' }); dupOk = ''; saveNav(); render(); },
   countCo(x) { push({ v: 'count', k: x, site: nav().site }); },
   finishCount() { if (nav().draft && !saveCount()) return; pop(); },
   emptyDone() {
@@ -624,30 +669,37 @@ const ACT = {
       if (nav().v === 'report' && nav().id === x) render(); return; }
     push({ v: 'report', id: x });
   },
-  email() { sendMail(nav().id); },
-  print() { window.print(); },
+  email() { push({ v: 'mail', id: nav().id, to: [...cfg.emails] }); },
+  mailPick(x) { const n = nav(); n.to = n.to.includes(x) ? n.to.filter(a => a !== x) : [...n.to, x]; saveNav(); render(); },
+  mailAdd() { const n = nav(), list = typedAddresses(); if (!list) return false; n.to = [...new Set([...n.to, ...list])]; n.addr = ''; saveNav(); render(); return true; },
+  mailSend() {
+    if (!ACT.mailAdd()) return;
+    const { id: rid, to } = nav(), usual = to.length === cfg.emails.length && to.every(a => cfg.emails.includes(a));
+    if (!to.length) return toast(t('pickOne'));
+    if (!usual && !cfg.anyTo) return toast(t('oldCode'), 7000);
+    cfg.recent = [...new Set([...to.filter(a => !cfg.emails.includes(a)), ...(cfg.recent || [])])].filter(a => !cfg.emails.includes(a)).slice(0, 6); saveCfg();
+    pop(); sendMail(rid, usual ? null : to);
+  },
+  addrAdd() { const list = typedAddresses(); if (list && list.length) saveAddresses([...cfg.emails, ...list], !!cfg.auto); },
+  addrDel(x) { saveAddresses(cfg.emails.filter(a => a !== x), !!cfg.auto); },
+  autoSet() { saveAddresses(cfg.emails, !cfg.auto); },
+  async print() { if (!S.ios || !navigator.canShare || !await handOver()) window.print(); },
   zoom() { zoom = !zoom; render(); },
   async pdf() {
     try {
-      const f = await pdfFile();
+      const f = await reportFile();
       if (hosted) { const d = await window.claude.use('downloads'); if (!d) return toast(t('noFile')); await d.save({ filename: f.name, data: f }); return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     } catch (e) { if (e.code !== 'declined') toast(t('noFile')); }
   },
-  async share() { try { await navigator.share({ files: [await pdfFile()], title: 'Yard Report' }); } catch (e) { if (e.name !== 'AbortError') toast(t('noFile')); } },
-  async saveSettings() {
-    const n = nav(), emails = (n.emails ?? cfg.emails.join('\n')).split(/[\s,;]+/).filter(Boolean);
-    if (emails.some(e => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))) return toast(t('badMail'));
-    try { const r = await api('settings', { emails, auto: n.auto ?? cfg.auto }); Object.assign(cfg, { emails: r.emails, auto: r.auto }); saveCfg(); pop(); toast(t('saved')); }
-    catch (e) { if (e.status === 401) { needPin = true; render(); } else toast(t(e.status === 400 ? 'badMail' : 'needNet')); }
-  },
+  async share() { if (!await handOver()) toast(t('noFile')); },
 };
 const firstOpen = s => { const i = s.steps.findIndex(d => !S.LISTS.includes(d) && !doorRec(d)); return done(s.id) || i < 0 ? 0 : i; };
 
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   ACT[b.dataset.a](b.dataset.x);
-  if (id && !['start', 'report', 'history', 'settings'].includes(nav().v) && !nav().v.startsWith('edit')) store.set('last', stack);
+  if (id && !['start', 'report', 'history', 'settings', 'mail'].includes(nav().v) && !nav().v.startsWith('edit')) store.set('last', stack);
 });
 app.addEventListener('input', e => {
   const f = e.target.dataset.f; if (!f) return;
@@ -662,6 +714,7 @@ app.addEventListener('submit', async e => {
   catch (err) { toast(err.status === 500 ? err.message : t(err.status === 401 ? 'pinBad' : err.status === 429 ? 'pinLock' : 'noReach'), 6000); }
 });
 document.addEventListener('keydown', e => { // a real keyboard works too
+  if (e.target.id === 'addr' && e.key === 'Enter') { e.preventDefault(); return e.target.nextElementSibling.click(); }
   if (/INPUT|TEXTAREA/.test(e.target.tagName) || !document.getElementById('show')) return;
   if (/^\d$/.test(e.key)) ACT.key(e.key); else if (e.key === 'Backspace') ACT.key('back'); else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') ACT.enter(); else return;
   e.preventDefault();

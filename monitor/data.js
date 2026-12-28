@@ -53,9 +53,10 @@ const Data = (() => {
     const key = `i:${c.api}:${sys}`, old = await idb('readonly', o => o.get(key));
     s.index = { ...old, ...s.index };
     try {
-      const { reports } = await call(s.link, s.act + 'reports'), first = reports.length ? reports[reports.length - 1].id : '';
+      const { reports, emails, to } = await call(s.link, s.act + 'reports'), first = reports.length ? reports[reports.length - 1].id : '';
       for (const r of reports) s.index[r.id] = { finished: r.finished, names: r.names };
       if (reports.length !== 200) for (const id of Object.keys(s.index)) if (id < first) { delete s.index[id]; delete s.shifts[id]; idb('readwrite', o => o.delete(`r:${c.api}:${sys}:${id}`)); } // deleted in the sheet after its months are over; exactly 200 is an old script's cut-off list
+      s.emails = emails; s.anyTo = !!to; // an older script answers without them
       s.error = ''; s.at = Date.now();
       idb('readwrite', o => o.put(s.index, key));
     } catch (e) { fail(sys, e); }
@@ -142,6 +143,7 @@ const Data = (() => {
       for (const r of S.live(items)) {
         if (!r.n || r.empty) continue;
         if (r.key.startsWith('e:')) seen[r.n] = { type: V.company(r.co).name, ref: r.cat === 'Other' ? r.txt : r.cat ? V.loadName(r.co, r.cat) : '', c: r.c || r.t };
+        else if (r.key.startsWith('c:')) seen[r.n] = { type: V.company(r.k).name, ref: 'Empty', c: r.c || r.t };
         else if (r.key.startsWith('door:')) { const d = r.key.slice(5), o = V.doors[d]; seen[r.n] = { type: r.type || (o ? o.co.name : 'Door ' + d), ref: 'Door ' + d, c: r.c || r.t }; }
       }
       if (S.val(items, 'meta:finished')) for (const n in open) if (!seen[n]) { Object.assign(open[n], { outDay: day, here: false }); delete open[n]; }
@@ -158,7 +160,7 @@ const Data = (() => {
   function countOf(sys, id) {
     const items = SYS[sys].shifts[id]; if (!items) return null;
     if (sys !== 'yard') return new Set(Object.entries(items).filter(([k, r]) => !r.del && k.startsWith('rd:')).map(([k]) => k.slice(5))).size;
-    return new Set(SYS.yard.S.live(items).filter(r => /^(e|door):/.test(r.key) && r.n && !r.empty).map(r => r.n)).size;
+    return new Set(SYS.yard.S.live(items).filter(r => /^(e|c|door):/.test(r.key) && r.n && !r.empty).map(r => r.n)).size;
   }
   return { cfg, saveCfg, SYS, KEYS, conn, apiId, call, load, ensure, poll, trips, latest, fuelCfg, countOf, readShift, dayOf, dateOf, addDays, workDay, shiftNow,
     get from() { return from; }, get busy() { return busy; }, get total() { return total; }, set onChange(f) { onChange = f; } };

@@ -62,12 +62,14 @@ header button{background:#ffffff24;color:#fff;min-width:48px}
 .row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--soft)}
 .sheets{background:var(--soft);padding:8px;display:grid;gap:8px;overflow-x:auto}
 .sheet{width:100%;height:auto;background:#fff;display:block}.zoom .sheet{width:1000px}
-.check{display:flex;align-items:center;gap:12px;min-height:48px}.check input{width:26px;height:26px;flex:none}
+.addr{display:flex;gap:8px}.addr input{flex:1}.row .num{overflow-wrap:anywhere}
 #toast{position:fixed;inset-inline:16px;top:8px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--yellow);color:#17130a;padding:11px 18px;border-radius:10px;font-weight:650;opacity:0;pointer-events:none;transition:opacity .15s;z-index:9}
 #toast.on{opacity:1}
 @media(max-height:640px){.keys button{min-height:44px}.door b{font-size:36px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-/* One page is one sheet of paper: smaller than Letter and A4 with the margins any printer or phone adds */
+/* One page is one sheet of paper. html.full: the whole Letter page (sheet.js sets its margins to none; the quarter inch is here).
+   Safari keeps its own margins, and on an iPhone also its own lines above and below, so there the sheet is smaller. */
 @page{margin:.35in}
 @media print{html,body{height:auto;min-height:0;margin:0;background:#fff}.sheets{background:#fff;padding:0;display:block;overflow:visible}#app{max-width:none;min-height:0;display:block}#app>:not(.sheets),#toast{display:none!important}
-.sheet,.zoom .sheet{width:7.25in;height:9.47in;max-width:100%;margin:0 auto;break-inside:avoid;break-after:page}.sheet:last-child{break-after:auto}}
+.sheet,.zoom .sheet{width:7.25in;height:9.47in;max-width:100%;margin:0 auto;break-inside:avoid;break-after:page}.sheet:last-child{break-after:auto}
+.full .sheet,.full .zoom .sheet{width:8.5in;height:10.98in;max-width:none;padding:.25in;margin:0}.ios .sheet,.ios .zoom .sheet{width:100%;height:8in}}

@@ -17,6 +17,7 @@ const TEXT = {
   connT: ['Temp Check و Outbound', 'Temp Check and Outbound'], connY: ['Yard Report', 'Yard Report'], link: ['رابط Google (/exec) أو رابط الموظفين', 'Google link (/exec) or the employees’ link'], pin: ['رمز الدخول', 'Access code'], connect: ['ربط', 'Connect'], disconnect: ['فصل', 'Disconnect'], connected: ['مربوط ✓', 'Connected ✓'], connAuto: ['مربوط من البرنامج على نفس الجهاز ✓', 'Connected through the app on this device ✓'], badLink: ['الرابط غير صحيح', 'That link is not right'], checking: ['جاري الاتصال…', 'Connecting…'], setHelp: ['للمراقبة فقط: هذه الصفحة لا تغيّر أي شيء في الأنظمة الثلاثة.', 'For viewing only: this page changes nothing in the three systems.'],
   e_pin: ['رمز الدخول غير صحيح. أدخله من الإعدادات', 'Wrong access code. Enter it in Settings'], e_lock: ['محاولات كثيرة، انتظر ١٠ دقائق', 'Too many tries, wait 10 minutes'], e_net: ['لا يوجد اتصال بـ Google. المعروض آخر بيانات محفوظة', 'No connection to Google. Showing the last saved data'], e_old: ['كود Google قديم. الصق النسخة الجديدة من Code.gs وانشر New version', 'The Google script is old. Paste the new Code.gs and deploy a New version'],
   yardNote: ['تريلات الـ Yard تُحسب لوحدها لأنها ممكن تكون نفس التريلات بالأنظمة الثانية.', 'Yard trailers are counted on their own, because they can be the same trailers as in the other systems.'], printed: ['Printed', 'Printed'],
+  mailTo: ['لمين بدك ترسله؟', 'Who should get it?'], mailNew: ['إضافة إيميل', 'Add an address'], add: ['إضافة', 'Add'], cancel: ['إلغاء', 'Cancel'], sendNow: ['إرسال', 'Send'], pickOne: ['اختر إيميل واحد على الأقل', 'Choose at least one address'], badMail: ['إيميل غير صحيح', 'That email address is not valid'], mailSaved: ['العناوين المحفوظة في', 'Addresses saved in'], oldCode: ['الإرسال لعناوين مختارة يحتاج نسخة Code.gs الجديدة في Google', 'Sending to chosen addresses needs the new Code.gs in Google'], tapAgain: ['الملف جاهز. اضغط طباعة مرة ثانية.', 'The file is ready. Press Print again.'], iosHint: ['للطباعة من الآيفون: اضغط طباعة، ثم اختر Print (طباعة) من القائمة.', 'To print from an iPhone: press Print, then choose Print in the menu.'],
   check: ['فحص الأنظمة', 'Check the systems'], checkHelp: ['يتأكد من الاتصال والرمز وكود Google والإيميل لكل نظام. لا يكتب أي شيء.', 'Tests the connection, access code, Google script and email of each system. It writes nothing.'], cLink: ['الاتصال والرمز', 'Connection and code'], cCode: ['كود Google الجديد', 'New Google script'], cMail: ['إيميلات الاستلام', 'Email addresses'], cReports: ['التقارير المحفوظة', 'Reports saved'], cAll: ['كل شيء جاهز ✓', 'Everything is ready ✓'], cBad: ['في أشياء بدها تصليح', 'Some things need fixing'], cOld: ['لا، بعده القديم: الصق Code.gs ثم New version', 'No, still the old one: paste Code.gs, then New version'], cNoMail: ['لا يوجد. أضفها من إعدادات البرنامج', 'None. Add them in the app’s settings'], e_nopin: ['الرمز فارغ داخل الكود. اكتبه في سطر const PIN ثم New version', 'The code is empty in the script. Write it in the const PIN line, then New version'], noFile: ['تعذّر حفظ الملف', 'The file could not be saved'],
 };
 const ar = () => cfg.lang === 'ar', t = k => TEXT[k][ar() ? 0 : 1], en = k => TEXT[k][1];
@@ -75,7 +76,7 @@ function table(id, cols, rows) {
   return { rows, html: `<div class="scroll"><table><thead><tr>${cols.map(c => `<th aria-sort="${s && s.h === c.h ? s.d > 0 ? 'ascending' : 'descending' : 'none'}">${btn('sort', t(c.h) + (s && s.h === c.h ? s.d > 0 ? ' ↑' : ' ↓' : ''), '', id + '|' + c.h)}</th>`).join('')}</tr></thead><tbody>${rows.map(x => `<tr>${cols.map((c, i) => `<td${i ? '' : ' class="name"'}>${c.html ? c.html(x) : `<bdi>${esc(c.v(x))}</bdi>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` };
 }
 function paper(title, sub, cols, rows) { // US Letter pages in the drawing operations that sheet.js shows, prints and saves
-  const W = 612, H = 792, X = 30, room = W - 2 * X, NO = 24, sum = cols.reduce((s, c) => s + c.w, 0), ws = cols.map(c => c.w / sum * (room - NO)), pages = [];
+  const W = 612, H = 792, X = 36, room = W - 2 * X, NO = 24, sum = cols.reduce((s, c) => s + c.w, 0), ws = cols.map(c => c.w / sum * (room - NO)), pages = [];
   let page, y;
   const text = (s, x, yy, size, max, o = {}) => { s = String(s); while (max && size > 5 && P.width(s, size, o.b) > max) size -= 0.25; page.push(['text', s, x, yy, size, o]); };
   const line = (x1, y1, x2, y2, w = 0.5) => page.push(['line', x1, y1, x2, y2, w, '#444']);
@@ -92,12 +93,12 @@ function paper(title, sub, cols, rows) { // US Letter pages in the drawing opera
     cols.forEach((c, i) => { text(c.v(r), x + ws[i] / 2, y + 12, 9.5, ws[i] - 4, { a: 'm', b: i === 0, c: '#0b2560' }); x += ws[i]; });
     y += 17; line(X, y, X + room, y);
   });
-  pages.forEach((p, i) => p.push(['text', `${en('printed')} ${stamp(Date.now())}   –   ${i + 1} / ${pages.length}`, W / 2, H - 24, 8.5, { a: 'm' }]));
+  pages.forEach((p, i) => p.push(['text', `${en('printed')} ${stamp(Date.now())}   –   ${i + 1} / ${pages.length}`, W / 2, H - 30, 8.5, { a: 'm' }]));
   return pages;
 }
 /* docs = {svg(), pdf(), name, mail: {sys, id, part}} */
 const listDoc = (title, sub, cols, tb, day, name) => { const pages = () => paper(title, sub, cols, tb.rows); return { svg: () => P.svgOf(pages()), pdf: () => P.pdfOf(pages()), name, mail: { sys: ui.sys === 'yard' ? 'yard' : 'in', id: day + '-1D', part: 'Trailer list' } }; };
-const docButtons = () => `<div class="acts">${btn('print', t('print'), 'primary')}${btn('pdf', t('pdf'))}${btn('email', t('email'), 'go')}</div>`;
+const docButtons = () => `<div class="acts">${btn('print', t('print'), 'primary')}${btn('pdf', t('pdf'))}${btn('email', t('email'), 'go')}</div>${P.ios ? `<p class="mute">${t('iosHint')}</p>` : ''}`;
 
 /* ---- Charts: daily columns stacked by system, and one line for fuel. Colours follow the system ---- */
 const charts = []; // drawn after the page is in place, at the width it really has
@@ -234,13 +235,29 @@ function render(top) {
   app.innerHTML = `${D.busy ? `<div class="load"><progress max="${D.total}" value="${D.total - D.busy}"></progress> ${t('loading')} (${n(D.busy)} ${t('left')})</div>` : ''}${notes.map(x => `<p class="note">${x}</p>`).join('')}${VIEWS[view](a)}
   <p class="mute foot">${D.KEYS.map(k => `${t(k)}: ${SYS[k].at ? `${t('updated')} ${n(stamp(SYS[k].at))}` : t(Object.keys(SYS[k].shifts).length && SYS[k].local ? 'localOnly' : 'notConn')}`).join(' – ')}</p>`;
   for (const f of charts) f();
+  if (P.ios && docs) { const d = docs; setTimeout(() => { if (docs === d) fileOf(d.svg(), d.pdf, d.name); }, 80); }
   if (top) window.scrollTo(0, 0);
 }
 const refresh = () => { all = D.trips(); if (!(app.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName))) render(); };
 D.onChange = refresh;
 
 /* ---- Actions ---- */
-function printPages(svg) { document.getElementById('print').innerHTML = svg; window.print(); }
+/* An iPhone gets the PDF through its own menu, which has Print. It opens that menu only right after a tap,
+   so the file is made as soon as the page shows something to print. */
+let made = { key: '', file: null };
+function fileOf(key, pdf, name) { if (made.key !== key) made = { key, file: Promise.resolve(pdf()).then(b => new File([b], name + '.pdf', { type: 'application/pdf' })) }; return made.file; }
+async function printPages(svg, pdf, name) {
+  if (P.ios && navigator.canShare) try { return await navigator.share({ files: [await fileOf(svg, pdf, name)] }); }
+  catch (e) { if (e.name === 'AbortError') return; if (e.name === 'NotAllowedError') return toast(t('tapAgain'), 5000); }
+  document.getElementById('print').innerHTML = svg; window.print();
+}
+const mailBox = document.getElementById('mail'); let mailing = null;
+const mailSay = x => { document.getElementById('mailnote').textContent = x; };
+function drawMail() {
+  const m = mailing, typed = document.getElementById('addr')?.value || '';
+  mailBox.innerHTML = `<h3>${t('mailTo')}</h3><div class="chips">${m.all.map(a => btn('mailPick', `<bdi>${m.to.includes(a) ? '✓ ' : ''}${esc(a)}</bdi>`, m.to.includes(a) ? 'on' : '', a)).join('')}</div><label for="addr">${t('mailNew')}</label><div class="addr"><input id="addr" class="num" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com">${btn('mailAdd', t('add'))}</div><p id="mailnote" class="warn" role="alert"></p><div class="acts">${btn('mailClose', t('cancel'))}${btn('mailSend', `${t('sendNow')} (${m.to.length})`, 'go')}</div>`;
+  if (m.typed !== '') document.getElementById('addr').value = typed; m.typed = null;
+}
 const b64 = blob => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.onerror = no; f.readAsDataURL(blob); });
 const ACT = {
   back() { if (window.history.length > 1) window.history.back(); else location.hash = 'live'; },
@@ -253,23 +270,38 @@ const ACT = {
   range(x) { ui.range = +x; render(); D.ensure(rangeDays()[0]); },
   sort(x) { const [id, h] = x.split('|'), s = ui.sort[id]; ui.sort[id] = s && s.h === h ? s.d > 0 ? { h, d: -1 } : null : { h, d: 1 }; render(); },
   month(x) { const d = D.dateOf(ui.month + '-01'); d.setMonth(d.getMonth() + +x); ui.month = D.dayOf(d).slice(0, 7); render(); D.ensure(ui.month + '-01'); },
-  print() { if (docs) printPages(docs.svg()); },
+  print() { if (docs) printPages(docs.svg(), docs.pdf, docs.name); },
   printDay(d) {
-    const out = D.KEYS.flatMap(k => ['1D', '2N'].map(s => { const id = `${d}-${s}`, items = SYS[k].shifts[id], S = SYS[k].S; return !items || !D.countOf(k, id) ? '' : k === 'yard' ? S.toSVG({ id, items }) : S.toSVG({ id, items }, [0, 1, 2, 3].filter(i => S.usedRound(items, i))); })).join('');
-    if (out) printPages(out); else toast(t('noReport'));
+    const parts = D.KEYS.flatMap(k => ['1D', '2N'].map(x => { const id = `${d}-${x}`, items = SYS[k].shifts[id], S = SYS[k].S; return items && D.countOf(k, id) ? [S, { id, items }, k === 'yard' ? undefined : [0, 1, 2, 3].filter(i => S.usedRound(items, i))] : null; })).filter(Boolean);
+    if (parts.length) printPages(parts.map(([S, rep, r]) => S.toSVG(rep, r)).join(''), () => P.pdfOf(parts.flatMap(([S, rep, r]) => S.layout(rep, r))), 'reports-' + d); else toast(t('noReport'));
   },
   async pdf() {
     if (!docs) return;
     try { const a = document.createElement('a'); a.href = URL.createObjectURL(await docs.pdf()); a.download = docs.name + '.pdf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } catch { toast(t('noFile')); }
   },
-  async email(_, b) {
-    const d = docs; if (!d) return;
-    let { sys, id, part } = d.mail; const s = SYS[sys];
-    if (!D.conn(s.link)) return toast(t('needConn'), 5000);
-    b.disabled = true; toast(t('sending'), 60000);
-    try { const r = await D.call(s.link, s.act + 'send', { id, part, token: Date.now().toString(36) + Math.random().toString(36).slice(2), pdf: await b64(await d.pdf()) }); toast(`${t('sent')} ${r.sent.join(', ')}`, 6000); }
+  email() {
+    if (!docs) return;
+    const s = SYS[docs.mail.sys]; if (!D.conn(s.link)) return toast(t('needConn'), 5000);
+    const saved = s.emails || [t('mailSaved') + ' ' + t(docs.mail.sys)]; // an older script does not tell the addresses
+    mailing = { doc: docs, saved, to: s.emails || saved, all: [...new Set([...saved, ...(cfg.recent || [])])] };
+    drawMail(); mailBox.showModal();
+  },
+  mailClose() { mailBox.close(); },
+  mailPick(x) { const m = mailing; m.to = m.to.includes(x) ? m.to.filter(a => a !== x) : [...m.to, x]; drawMail(); },
+  mailAdd() {
+    const m = mailing, list = document.getElementById('addr').value.split(/[\s,;]+/).filter(Boolean);
+    if (list.some(a => !/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(a))) { mailSay(t('badMail')); return false; }
+    m.to = [...new Set([...m.to, ...list])]; m.all = [...new Set([...m.all, ...list])]; m.typed = ''; drawMail(); return true;
+  },
+  async mailSend() {
+    if (!ACT.mailAdd()) return;
+    const { doc, saved, to } = mailing, { sys, id, part } = doc.mail, s = SYS[sys], usual = to.length === saved.length && to.every(a => saved.includes(a));
+    if (!to.length) return mailSay(t('pickOne'));
+    if (!usual && !s.anyTo) return mailSay(t('oldCode'));
+    if (!usual) { cfg.recent = [...new Set([...to.filter(a => !saved.includes(a)), ...(cfg.recent || [])])].slice(0, 6); D.saveCfg(); }
+    mailBox.close(); toast(t('sending'), 60000);
+    try { const r = await D.call(s.link, s.act + 'send', { id, part, to: usual ? undefined : to, token: Date.now().toString(36) + Math.random().toString(36).slice(2), pdf: await b64(await doc.pdf()) }); toast(`${t('sent')} ${r.sent.join(', ')}`, 6000); }
     catch (e) { toast(e.message === 'no email address saved' ? `${t('noMail')} ${t(sys)}` : `${t('mailFail')} (${e.message})`, 7000); }
-    b.disabled = false;
   },
   async check(_, b) { // asks only; an empty sync changes nothing in the sheet
     b.disabled = true; toast(t('checking'), 90000);
@@ -278,8 +310,7 @@ const ACT = {
       if (!D.conn(s.link)) return { k, bad: t('notConn') };
       if (stop[s.link]) return { k, bad: stop[s.link] };
       try {
-        const count = (await ask('reports')).reports.length, { settings } = await ask('sync', { id: D.shiftNow(), items: {} });
-        let fresh = false; try { await ask('sync', { id: '2000-01-01-1D', items: {} }); } catch (e) { if (e.message !== 'too old') throw e; fresh = true; } // only the new script refuses a shift that old
+        const r = await ask('reports'), count = r.reports.length, { settings } = await ask('sync', { id: D.shiftNow(), items: {} }), fresh = !!r.to; // only the newest script answers with this
         return { k, count, fresh, mails: settings.emails.length, ok: fresh && settings.emails.length > 0 };
       } catch (e) {
         const bad = e.message === 'unknown action' ? t('e_old') : e.status === 401 ? t('e_pin') : e.status === 429 ? t('e_lock') : e.message === 'PIN is not set in the script' ? t('e_nopin') : e.status ? esc(e.message) : t('e_net');
@@ -293,6 +324,7 @@ const ACT = {
   disconnect(x) { cfg[x] = {}; D.saveCfg(); D.load(); render(); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) return ACT[b.dataset.a](b.dataset.x, b); const h = e.target.closest('[data-go]'); if (h && matchMedia('(hover:hover)').matches) location.hash = h.dataset.go; });
+document.addEventListener('keydown', e => { if (e.target.id === 'addr' && e.key === 'Enter') { e.preventDefault(); ACT.mailAdd(); } });
 document.addEventListener('submit', async e => {
   e.preventDefault();
   if (e.target.id === 'find') { const q = document.getElementById('q').value.replace(/\D/g, ''); document.activeElement.blur(); if (q) location.hash = 'search/' + q; return; }

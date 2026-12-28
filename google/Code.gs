@@ -106,11 +106,11 @@ function sync_(body) { // the latest change of every record wins
     const prev = last ? { id: last.id, items: read_(sheet, last.row) } : null;
     if (changed && !at) list.filter(r => /^\d{4}-\d\d-\d\d-(1D|2N)$/.test(r.id) && r.id < oldest).sort((a, b) => b.row - a.row).forEach(r => sheet.deleteRow(r.row)); // once per new shift, from the bottom up
     if (changed) SpreadsheetApp.flush();
-    return { items: items, prev: prev, settings: getSettings_() };
+    return { items: items, prev: prev, settings: Object.assign(getSettings_(), { to: true }) };
   });
 }
 function reports_() {
-  return { reports: index_(table_()).slice(0, 300).map(r => ({ id: r.id, finished: r.finished, names: r.names ? [r.names] : [] })) };
+  return { reports: index_(table_()).slice(0, 300).map(r => ({ id: r.id, finished: r.finished, names: r.names ? [r.names] : [] })), emails: getSettings_().emails, to: true };
 }
 function report_(body) {
   const sheet = table_(), at = index_(sheet).find(r => r.id === checkId_(body.id));
@@ -119,19 +119,23 @@ function report_(body) {
 function getSettings_() {
   return JSON.parse(PropertiesService.getScriptProperties().getProperty('settings') || '{"emails":[],"auto":true}');
 }
-function settings_(body) {
-  const emails = (body.emails || []).map(e => String(e).trim()).filter(Boolean);
+function emails_(list) {
+  const emails = (list || []).map(e => String(e).trim()).filter(Boolean);
   if (emails.length > 20 || !emails.every(e => /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(e))) fail_(400, 'bad email address');
+  return emails;
+}
+function settings_(body) {
+  const emails = emails_(body.emails);
   const saved = { emails: emails, auto: !!body.auto };
   PropertiesService.getScriptProperties().setProperty('settings', JSON.stringify(saved));
   return saved;
 }
-function send_(body) { // from the sheet owner's Gmail, to the saved addresses only
-  const id = checkId_(body.id), key = 'sent' + String(body.token).slice(0, 60);
+function send_(body) { // from the sheet owner's Gmail, to the addresses chosen in the app, or else to all the saved ones
+  const chosen = emails_(body.to), id = checkId_(body.id), key = 'sent' + String(body.token).slice(0, 60);
   return locked_(() => {
     const cache = CacheService.getScriptCache(), before = cache.get(key);
     if (before) return { sent: JSON.parse(before) }; // the phone lost the answer and asked again: do not send twice
-    const to = getSettings_().emails;
+    const to = chosen.length ? chosen : getSettings_().emails;
     if (!to.length) fail_(400, 'no email address saved');
     const pdf = Utilities.base64Decode(body.pdf), shift = id.slice(-1) === 'N' ? 'Night' : 'Day', title = 'Yard Report ' + id.slice(0, 10) + ' ' + shift;
     if (String.fromCharCode(pdf[0], pdf[1], pdf[2], pdf[3]) !== '%PDF') fail_(400, 'bad file');

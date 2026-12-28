@@ -49,7 +49,11 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--link);font-size:14px;m
 .sheets{background:var(--soft);padding:10px;display:grid;gap:10px;border-radius:12px}.sheet{width:100%;max-width:820px;margin:auto;height:auto;background:#fff;display:block}
 #tip{position:fixed;z-index:8;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;padding:6px 10px;border-radius:8px;pointer-events:none;opacity:0;max-width:calc(100vw - 16px);direction:ltr}#tip.on{opacity:1}
 #toast{position:fixed;inset-inline:16px;bottom:20px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--yellow);color:#17130a;padding:11px 18px;border-radius:10px;font-weight:650;opacity:0;pointer-events:none;z-index:9}#toast.on{opacity:1}
+#mail{width:min(480px,calc(100vw - 24px));border:0;border-radius:14px;padding:18px;background:var(--bg);color:var(--ink)}#mail::backdrop{background:#0009}#mail h3{margin:0}.addr{display:flex;gap:8px}.addr input{flex:1}
 #print{display:none}
 @media(max-width:820px){#top{position:static}#top .in{grid-template-columns:minmax(0,1fr)}#top nav a{flex:1;text-align:center;padding:9px 4px}.bar label{margin:0}.tiles{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}.tile b{font-size:21px}th,td{padding:8px 9px}}
+/* One page is one sheet of paper. html.full: the whole Letter page (sheet.js sets its margins to none; the quarter inch is here).
+   Safari keeps its own margins, and on an iPhone also its own lines above and below, so there the sheet is smaller. */
 @page{margin:.35in}
-@media print{body{background:#fff}#top,#app,#tip,#toast{display:none!important}#print{display:block}.sheet{width:7.25in;height:9.47in;max-width:100%;margin:0 auto;break-inside:avoid;break-after:page}.sheet:last-child{break-after:auto}}
+@media print{body{background:#fff}#top,#app,#tip,#toast,#mail{display:none!important}#print{display:block}.sheet{width:7.25in;height:9.47in;max-width:100%;margin:0 auto;break-inside:avoid;break-after:page}.sheet:last-child{break-after:auto}
+.full .sheet{width:8.5in;height:10.98in;max-width:none;padding:.25in;margin:0}.ios .sheet{width:100%;height:8in}}

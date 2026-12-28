@@ -83,7 +83,7 @@
   /* ---- Data. A report is a flat map: key -> {t: last change, ...}. Deleted records stay with del:true,
      so two phones, or a phone that was offline, can be merged record by record. ----
      door:<d>  {n, empty, type}              e:<id>  {co, cat, n, site, txt}   loaded trailer
-     c:<id>    {k, q, site}   a count        x:<id>  {title, n, txt}           note / other
+     c:<id>    {k, q, site, n}  a count; one empty trailer with its number n counts 1        x:<id>  {title, n, txt}           note / other
      meta:layout {v} the sheet, when it was changed
      done:<area> {v}   name:<device> {v}   meta:start {v}   meta:power {v}   meta:finished {v} */
   const live = items => Object.entries(items).filter(([, r]) => !r.del).map(([key, r]) => ({ key, ...r }));
@@ -97,6 +97,7 @@
   const entries = items => live(items).filter(r => r.key.startsWith('e:')).sort(byAge);
   const counts = (items, k) => live(items).filter(r => r.key.startsWith('c:') && r.k === k).sort(byAge);
   const total = (items, k) => counts(items, k).reduce((s, r) => s + r.q, 0);
+  const emptyNumbers = (items, k) => counts(items, k).filter(r => r.n).map(r => r.n);
   const extras = items => live(items).filter(r => r.key.startsWith('x:')).sort(byAge);
   const carried = items => entries(items).filter(r => CARRY.includes(r.site));
   const val = (items, k) => items[k] && !items[k].del ? items[k].v : undefined;
@@ -115,7 +116,7 @@
     return [
       ...entries(items).filter(r => !hasRow(r)).map(r => [V.company(r.co).name, r.n, r.cat === 'Other' ? 'Loaded ' + r.txt : r.cat ? 'Loaded ' + r.cat : '']),
       ...live(items).filter(r => r.key.startsWith('door:') && !r.empty && !V.doors[r.key.slice(5)]).map(r => ['Door ' + r.key.slice(5), r.n]),
-      ...Object.entries(gone).filter(([, q]) => q).map(([k, q]) => [V.company(k).name, 'Empty: ' + q]),
+      ...Object.entries(gone).filter(([, q]) => q).map(([k, q]) => [V.company(k).name, 'Empty: ' + q, emptyNumbers(items, k).join(' ')]),
       ...extras(items).map(r => [r.title, r.n, r.txt]),
     ].map(a => a.filter(Boolean));
   }
@@ -169,16 +170,16 @@
     };
     const small = (s, x, yy, size, max) => { while (width(s, size, 1) > max && size > 3) size -= 0.2; page.push(['text', s, x, yy, size, { b: 1, c: INK, a: 'm' }]); };
     const ink = (s, x, y, max, size = 9.5) => text(s, x + max / 2, y, size, max - 3, { b: 1, c: INK, a: 'm' });
-    const numbers = (list, y, lines, name) => {
+    const numbers = (list, y, lines, name, from = 0) => { // from: the first column used
       // One number in a cell, then two, then four on two small lines; only beyond that a second page
-      const cells = N * lines, per = list.length <= cells ? 1 : list.length <= cells * 2 ? 2 : 4;
+      const cols = N - from, cells = cols * lines, per = list.length <= cells ? 1 : list.length <= cells * 2 ? 2 : 4;
       let shown = list;
       if (list.length > cells * 4) {
         shown = list.slice(0, cells * 4 - 1).concat('+' + (list.length - cells * 4 + 1) + ' p.2');
         over.push([name, list.join('   ')]);
       }
       shown.forEach((n, i) => {
-        const cell = Math.floor(i / per), x = X2 + (cell % N) * COL, yy = y + Math.floor(cell / N) * R, w = COL / 2, k = i % per;
+        const cell = Math.floor(i / per), x = X2 + (from + cell % cols) * COL, yy = y + Math.floor(cell / cols) * R, w = COL / 2, k = i % per;
         if (per === 1) ink(n, x, yy, COL);
         else if (per === 2) ink(n, x + k * w, yy, w, 7);
         else small(n, x + (k % 2 + 0.5) * w, yy + R * (k < 2 ? 0.44 : 0.92), R * 0.5, w - 2);
@@ -207,6 +208,7 @@
       if (!c.noCount) {
         const q = total(items, c.id);
         if (q) ink(q, X2, y, COL, 10.5);
+        numbers(emptyNumbers(items, c.id), y, 1, (c.head || c.name) + ' – Trailer Number', 1);
       }
       line(X1, y, XR, y, 1);
       y += R;
@@ -325,8 +327,8 @@
           if (s.u) { const w = g.measureText(o[1]).width; g.fillRect(o[2] - w / 2, o[3] + 1, w, 0.5); }
         }
       }
-      const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.88));
-      jpgs.push({ w: cv.width, h: cv.height, data: new Uint8Array(await blob.arrayBuffer()) });
+      const raw = atob(cv.toDataURL('image/jpeg', 0.88).split(',')[1]); // not toBlob: Chrome can hold that back for several seconds
+      jpgs.push({ w: cv.width, h: cv.height, data: Uint8Array.from(raw, ch => ch.charCodeAt(0)) });
     }
     const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
     const add = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
@@ -346,5 +348,13 @@
     return new Blob(parts, { type: 'application/pdf' });
   }
 
-  root.Sheet = { DEFAULT, LISTS, BAD, MAX_DOORS, CARRY, viewOf, rowsOf, live, merge, entries, counts, total, extras, carried, val, loadNumbers, marginNotes, stamp, layout, toSVG, toPDF, esc };
+  /* ---- Printing. A computer prints the page itself, on the whole Letter sheet. An iPhone cuts web pages up as it likes,
+     so there the finished PDF is handed to the phone, whose menu has Print. ---- */
+  const apple = !!root.document && /^Apple/.test(navigator.vendor), ios = apple && navigator.maxTouchPoints > 1;
+  if (root.document) {
+    document.documentElement.classList.add(ios ? 'ios' : apple ? 'mac' : 'full');
+    if (!apple && !document.getElementById('paper')) document.head.insertAdjacentHTML('beforeend', '<style id="paper">@page{size:letter;margin:0}</style>');
+  }
+
+  root.Sheet = { ios, emptyNumbers, DEFAULT, LISTS, BAD, MAX_DOORS, CARRY, viewOf, rowsOf, live, merge, entries, counts, total, extras, carried, val, loadNumbers, marginNotes, stamp, layout, toSVG, toPDF, esc };
 })(globalThis);
