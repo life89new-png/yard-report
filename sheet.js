@@ -36,7 +36,7 @@
   };
   const LISTS = ['yard', 'recv'], BAD = 'Bad Plastic pallets', MAX_DOORS = 8;
   // Trailers recorded here are offered again to the next shift.
-  const CARRY = ['buckeye', '700', 'yard', 'reserve'];
+  const CARRY = ['', 'salvage', 'buckeye', '300', '400', '700', 'yard', 'reserve']; // '' is Kroger Loaded opened from the home screen
 
   // Everything the screens and the drawing look up in one layout
   function makeView(def) {

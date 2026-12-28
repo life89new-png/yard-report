@@ -9,7 +9,7 @@ const TEXT = {
   start: ['ابدأ', 'Start'], resume: ['أكمل من حيث توقفت', 'Continue where you stopped'], needName: ['اكتب اسمك أولاً', 'Enter your name first'],
   old: ['التقارير السابقة', 'Past reports'], settings: ['الإعدادات', 'Settings'], home: ['الرئيسية', 'Home'], back: ['رجوع', 'Back'],
   pick: ['من وين بدك تبدأ؟', 'Where do you want to start?'], doneTag: ['تم ✓', 'Done ✓'], prevLeft: ['من الشفت السابق', 'from last shift'], recorded: ['مسجّل', 'recorded'],
-  kempty: ['Kroger فاضي', 'Kroger Empty'], kfull: ['Kroger سالفج', 'Kroger Salvage'], out: ['Out Carrier', 'Out Carrier'], empty: ['فاضي شركات', 'Company Empty'], more: ['المزيد', 'More'],
+  kload: ['Kroger محمّل', 'Kroger Loaded'], kempty: ['Kroger فاضي', 'Kroger Empty'], kfull: ['Kroger سالفج', 'Kroger Salvage'], out: ['Out Carrier', 'Out Carrier'], empty: ['فاضي شركات', 'Company Empty'], more: ['المزيد', 'More'],
   doors: ['In Doors – الأبواب', 'In Doors'], emptyBtn: ['Empty – الفاضي', 'Empty'], door: ['باب', 'Door'], recvAsk: ['في RTI بالأبواب من 401 إلى 409؟', 'Any RTI at doors 401 to 409?'], recvHelp: ['أدخل رقم التريلا فقط بدون رقم الباب. إذا ما في، اضغط التالي.', 'Enter only the trailer number, not the door. If there is none, press Next.'],
   trailer: ['رقم التريلا', 'Trailer number'], howMany: ['عدد التريلات', 'Number of trailers'], next: ['التالي', 'Next'], skip: ['تخطّي', 'Skip'], noTrailer: ['الباب فاضي Ø', 'No trailer Ø'],
   add: ['إضافة', 'Add'], save: ['حفظ', 'Save'], del: ['حذف', 'Delete'], cancel: ['إلغاء', 'Cancel'], finish: ['انتهاء', 'Done'], areaDone: ['انتهيت من المنطقة', 'Area finished'],
@@ -219,7 +219,7 @@ const done = s => !!S.val(items, 'done:' + s);
 function whereIs(n, except) {
   for (const r of S.live(items)) if (r.n === n && r.key !== except) {
     if (r.key.startsWith('door:')) return doorName(r.key.slice(5));
-    if (r.key.startsWith('e:')) return `${siteName(r.site)} – ${L().company(r.co).name}`;
+    if (r.key.startsWith('e:')) return [siteName(r.site), L().company(r.co).name].filter(Boolean).join(' – ');
     if (r.key.startsWith('c:')) return `${siteName(r.site)} – ${r.k.startsWith('kempty.') ? 'Kroger' : L().company(r.k).name} – Empty`;
   }
   return '';
@@ -239,10 +239,11 @@ const label = r => r.cat === 'Other' ? r.txt : L().loadName(r.co, r.cat);
 /* ---- Pieces of a screen ---- */
 const btn = (a, text, cls = '', x = '') => `<button type="button" data-a="${a}" data-x="${esc(x)}" class="${cls}">${text}</button>`;
 const head = (title, sub = '') => `<header>${stack.length > 1 ? btn('back', cfg.lang === 'ar' ? '→' : '←', '', '').replace('<button', `<button aria-label="${t('back')}"`) : ''}<h1><bdi>${esc(title)}</bdi>${sub ? `<small><bdi>${esc(sub)}</bdi></small>` : ''}</h1>${nav().v !== 'home' ? btn('home', t('home')) : btn('lang', cfg.lang === 'ar' ? 'English' : 'العربية')}</header>${cfg.api && !online ? `<div class="note">${t('offline')}</div>` : ''}`;
+const krogerLoaded = () => S.entries(items).filter(r => r.co === 'kroger');
 function quick() {
   const kc = k => S.total(items, k + '.multi') + S.total(items, k + '.dry');
   const co = L().companies.reduce((s, c) => s + S.total(items, c.id), 0);
-  return `<nav class="quick">${[['kempty', kc('kempty')], ['kfull', kc('kfull')], ['out', S.total(items, 'out')], ['empty', co], ['more', '+']].map(([k, n]) => btn('quick', `<b class="num">${n}</b>${t(k)}`, '', k)).join('')}</nav>`;
+  return `<nav class="quick">${[...(L().known('kroger') ? [['kload', krogerLoaded().length]] : []), ['kempty', kc('kempty')], ['kfull', kc('kfull')], ['out', S.total(items, 'out')], ['empty', co], ['more', '+']].map(([k, n]) => btn('quick', `<b class="num">${n}</b>${t(k)}`, '', k)).join('')}</nav>`;
 }
 // The number pad is part of the page, so digits are always ready and the phone keyboard never opens here.
 function pad(hint, enter, acts = '', cls = 'primary') {
@@ -255,9 +256,9 @@ const delBtn = (a, n) => `<p style="margin-top:14px">${btn(a, t(n.sure ? 'sure' 
 const editActs = () => btn('del', t('del'), 'danger') + btn('cancelEdit', t('cancel'));
 
 function loadBody(n) { // adding loaded trailers: last shift's list, kind of load, what is recorded
-  const c = L().company(n.co), at = loadSite(n), mine = coEntries(n.co, at), old = offered(n.co), seen = new Set();
+  const c = L().company(n.co), at = loadSite(n), mine = n.all ? krogerLoaded() : coEntries(n.co, at), old = offered(n.co), seen = new Set();
   const chip = r => { if (seen.has(r.n)) return ''; seen.add(r.n); const got = hereNow(r.n); return btn(got ? 'noop' : 'sel', `<span class="num">${esc(r.n)}</span>${label(r) ? `<small>${esc(label(r))}</small>` : ''}`, got ? 'got' : (n.sel || []).includes(r.key) ? 'on' : '', r.key).replace('<button', `<button aria-pressed="${got || (n.sel || []).includes(r.key)}"`); };
-  const here = old.filter(r => r.site === at).map(chip).join(''), away = old.filter(r => r.site !== at).map(chip).join('');
+  const here = old.filter(r => n.all || r.site === at).map(chip).join(''), away = old.filter(r => !n.all && r.site !== at).map(chip).join('');
   const badLeft = old.filter(r => r.cat === S.BAD && !hereNow(r.n) && !(n.sel || []).includes(r.key)).length && n.co === 'yard';
   const cats = ['reserve', 'recv'].includes(n.co) ? [] : [...c.loads, { id: 'Other', name: t('otherLoad') }];
   return (n.co === 'recv' ? `<h2>${t('recvAsk')}</h2><p class="mute">${t('recvHelp')}</p>` : '')
@@ -341,13 +342,10 @@ const VIEWS = {
     }).join('')}</div><p style="margin-top:14px">${btn('siteDone', t('areaDone'), 'go wide')}</p></div>`;
   },
   load(n) {
-    return head(L().company(n.co).name, `${siteName(n.site)} · ${coEntries(n.co, n.site).length} ${t('recorded')}`) + quick() + `<div class="body">${loadBody(n)}</div>` + pad(t('trailer'), n.edit ? t('save') : t('add'), n.edit ? editActs() : selAct() + btn('finishLoad', t('finish'), 'go'));
+    return head(L().company(n.co).name, [siteName(n.site), `${(n.all ? krogerLoaded() : coEntries(n.co, n.site)).length} ${t('recorded')}`].filter(Boolean).join(' · ')) + quick() + `<div class="body">${loadBody(n)}</div>` + pad(t('trailer'), n.edit ? t('save') : t('add'), n.edit ? editActs() : selAct() + btn('finishLoad', t('finish'), 'go'));
   },
   empties(n) {
-    return head(t('empty'), siteName(n.site)) + (n.flow ? quick() : '') + `<div class="body"><div class="list">${L().companies.filter(c => !c.noCount || c.id === 'kroger').map(c => { // Kroger's empties are counted as Multi and Dry Van, the same ones as behind the Kroger Empty button
-      const k = c.noCount ? 'kempty.multi' : c.id, q = c.noCount ? S.total(items, k) + S.total(items, 'kempty.dry') : S.total(items, k);
-      return btn('countCo', `<span>${esc(c.name)}</span><small class="num" style="font-size:19px">${q || ''}</small>`, '', k);
-    }).join('')}</div><p style="margin-top:14px">${btn('emptyDone', t('finish'), 'go wide')}</p></div>`;
+    return head(t('empty'), siteName(n.site)) + (n.flow ? quick() : '') + `<div class="body"><div class="list">${L().companies.filter(c => !c.noCount).map(c => btn('countCo', `<span>${esc(c.name)}</span><small class="num" style="font-size:19px">${S.total(items, c.id) || ''}</small>`, '', c.id)).join('')}</div><p style="margin-top:14px">${btn('emptyDone', t('finish'), 'go wide')}</p></div>`;
   },
   count(n) {
     const [g, sub] = n.k.split('.');
@@ -468,7 +466,7 @@ function saveLoad() { // returns false when something is still missing
   if (!num) { toast(t('trailer')); return false; }
   if (n.cat === 'Other' && !(n.txt || '').trim()) { toast(t('needLoad')); return false; }
   if (checkDup(num, n.edit)) return false;
-  const rec = { co: n.co, cat: n.cat, n: num, site: loadSite(n) };
+  const rec = { co: n.co, cat: n.cat, n: num, site: n.edit ? items[n.edit].site : loadSite(n) };
   if (n.cat === 'Other') rec.txt = n.txt.trim();
   put(n.edit || 'e:' + uid(), rec);
   toast(`${num} – ${t(n.edit ? 'saved' : 'added')}`, 1300);
@@ -644,6 +642,10 @@ const ACT = {
   },
   quick(x) {
     const site = hereSite();
+    if (x === 'kload') { // from anywhere: all of Kroger's loaded trailers, wherever they were recorded
+      if (nav().v === 'load' && nav().all) return;
+      return push({ v: 'load', site, co: 'kroger', cat: (L().company('kroger').loads[0] || { id: 'Other' }).id, all: 1 });
+    }
     push(x === 'more' ? { v: 'more', site } : x === 'empty' ? { v: 'empties', site } : { v: 'count', k: x === 'out' ? 'out' : x + '.multi', site });
   },
   kind(x) { const n = nav(); n.k = x; n.edit = null; saveNav(); render(); },
