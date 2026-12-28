@@ -137,8 +137,9 @@
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const r2 = n => Math.round(n * 100) / 100;
-  function toSVG(report, rounds) {
-    return layout(report, rounds).map(ops => `<svg class="sheet" viewBox="12 12 ${W - 24} ${H - 24}" direction="ltr" font-family="Arial, Helvetica, sans-serif" role="img" aria-label="${TITLE}"><rect width="${W}" height="${H}" fill="#fff"/>` + ops.map(o => {
+  const toSVG = (report, rounds) => svgOf(layout(report, rounds)), toPDF = (report, rounds) => pdfOf(layout(report, rounds));
+  function svgOf(pages) {
+    return pages.map(ops => `<svg class="sheet" viewBox="12 12 ${W - 24} ${H - 24}" direction="ltr" font-family="Arial, Helvetica, sans-serif" role="img" aria-label="${TITLE}"><rect width="${W}" height="${H}" fill="#fff"/>` + ops.map(o => {
       if (o[0] === 'rect') return `<rect x="${r2(o[1])}" y="${r2(o[2])}" width="${r2(o[3])}" height="${r2(o[4])}" fill="${o[5]}"/>`;
       if (o[0] === 'line') return `<line x1="${r2(o[1])}" y1="${r2(o[2])}" x2="${r2(o[3])}" y2="${r2(o[4])}" stroke="${o[6]}" stroke-width="${o[5]}"/>`;
       const s = o[5];
@@ -147,9 +148,9 @@
   }
 
   // Each page is drawn on a canvas (so any language prints correctly) and wrapped in a small PDF.
-  async function toPDF(report, rounds) {
+  async function pdfOf(pages) {
     const K = 3.4, jpgs = [];
-    for (const ops of layout(report, rounds)) {
+    for (const ops of pages) {
       const cv = document.createElement('canvas'); cv.width = Math.round(W * K); cv.height = Math.round(H * K);
       const g = cv.getContext('2d'); g.scale(K, K); g.direction = 'ltr';
       g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
@@ -184,5 +185,5 @@
     return new Blob(parts, { type: 'application/pdf' });
   }
 
-  root.Sheet = { OUT, DEFAULT, deg, same, mark, live, list, merge, val, setupOf, active, usedRound, burn, fuelNow, roundAt, roundName, layout, toSVG, toPDF, esc };
+  root.Sheet = { OUT, DEFAULT, deg, same, mark, live, list, merge, val, setupOf, active, usedRound, burn, fuelNow, roundAt, roundName, layout, toSVG, toPDF, svgOf, pdfOf, width, esc };
 })(globalThis);

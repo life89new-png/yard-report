@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Trailer monitor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b3f91">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top"></header>
+<main id="app"></main>
+<div id="print" aria-hidden="true"></div>
+<div id="tip" role="status"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<!-- Each system draws its own paper, so its own sheet.js is loaded and kept under a name -->
+<script src="../sheet.js"></script><script>const SHEETS = { yard: Sheet };</script>
+<script src="../temp-check/sheet.js"></script><script>SHEETS.in = Sheet; document.documentElement.dataset.app = 'outbound';</script>
+<script src="../temp-check/sheet.js"></script><script>SHEETS.out = Sheet; delete document.documentElement.dataset.app;</script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
