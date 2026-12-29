@@ -37,6 +37,7 @@ const TEXT = {
   editSheet: ['تعديل الشيت والأبواب', 'Edit sheet and doors'], editHelp: ['التعديل يطبّق على هذا الشفت والشفتات القادمة ولكل الأجهزة. التقارير القديمة تبقى كما هي.', 'Changes apply to this shift, the next ones, and every phone. Old reports stay as they were.'],
   companies: ['الشركات', 'Companies'], addCo: ['+ إضافة شركة', '+ Add company'], coHead: ['العنوان على الورقة', 'Title on the sheet'], doorsH: ['الأبواب', 'Doors'], addDoor: ['+ إضافة باب', '+ Add door'], loadsH: ['صفوف الحمولات', 'Load rows'], addLoad: ['+ إضافة صف', '+ Add row'],
   doorNo: ['رقم الباب', 'Door number'], area: ['المنطقة', 'Area'], printIn: ['يُطبع في', 'Printed in'], loadName: ['اسم الصف', 'Row name'], up: ['↑ لفوق', '↑ Move up'], down: ['↓ لتحت', '↓ Move down'], badList: ['تريلات Bad Plastic الثابتة', 'Permanent Bad Plastic trailers'], badHelp: ['رقم بكل سطر', 'One number per line'],
+  onRep: ['الأسماء على التقرير', 'Names on the report'], onRepHelp: ['كل جهاز فتح هذا الشفت أضاف اسمه. احذف الاسم الزائد، والتريلات تبقى كما هي.', 'Each device that opened this shift added its name. Remove an extra name; the trailers stay.'],
   defaults: ['استرجاع الشيت الأصلي', 'Restore the original sheet'], sure: ['اضغط مرة ثانية للتأكيد', 'Press again to confirm'], sureHelp: ['أي شيء مسجّل عليه بهذا الشفت ينتقل إلى هامش الورقة.', 'Anything recorded on it in this shift moves to the margin of the sheet.'],
   doorTaken: ['الباب موجود عند', 'That door already belongs to'], doorBad: ['اكتب رقم باب صحيح', 'Enter a door number'], doorMax: ['الورقة تتسع لـ 8 أبواب لكل شركة', 'The sheet holds 8 doors for each company'], nameBad: ['اكتب الاسم', 'Enter the name'], pickArea: ['اختر المنطقة', 'Choose the area'],
   offline: ['بدون اتصال – محفوظ على الجهاز', 'Offline – saved on this phone'], shiftOver: ['هذا تقرير شفت سابق. بدك تبدأ شفت جديد؟', 'This report is from an earlier shift. Start a new one?'], none: ['لا يوجد', 'None yet'],
@@ -299,6 +300,7 @@ async function handOver() { // true when the phone took it
   catch (e) { if (e.name === 'NotAllowedError') toast(t('tapAgain'), 5000); else if (e.name !== 'AbortError') return false; return true; }
 }
 
+const people = () => [...new Set(S.live(items).filter(r => r.key.startsWith('name:') && r.v).map(r => r.v))]; // every device that opened the shift added its name
 /* ---- Screens ---- */
 const VIEWS = {
   start() {
@@ -320,7 +322,7 @@ const VIEWS = {
       const sub = [s.steps ? `${got}/${s.steps.filter(d => !S.LISTS.includes(d)).length} ${t('door')}` : got ? `${got} ${t('trailers')}` : '', yard ? `${yard} Yard` : '', old ? `${old} ${t('prevLeft')}` : ''].filter(Boolean).join(' · ');
       return `<li class="${done(s.id) ? 'done' : ''}">${btn('site', `<span class="dot">${done(s.id) ? '✓' : ''}</span><span><strong><bdi>${s.name}</bdi></strong><small>${sub}</small></span><span class="tag">${done(s.id) ? t('doneTag') : ''}</span>`, '', s.id)}</li>`;
     }).join('')}</ol><div class="two" style="margin-top:14px">${btn('preview', t('preview'))}${btn('review', t('review'), 'go')}</div>
-    <div class="two" style="margin-top:8px;grid-template-columns:repeat(3,1fr)">${btn('reset', t('reset'), 'quiet')}${btn('history', t('old'), 'quiet')}${btn('settings', t('settings'), 'quiet')}</div></div>`;
+    <div class="two" style="margin-top:8px;grid-template-columns:repeat(3,1fr)">${btn('reset', t('reset'), 'quiet')}${btn('history', t('old'), 'quiet')}${btn('settings', t('settings'), 'quiet')}</div>${people().length > 1 ? `<p style="margin-top:8px">${btn('people', `${t('onRep')}: <bdi>${esc(people().join(', '))}</bdi>`, 'quiet wide')}</p>` : ''}</div>`;
   },
   salvage() {
     return head('Salvage') + quick() + `<div class="body two" style="align-content:start">${btn('salvDoors', t('doors') + (done('salvage.d') ? ' ✓' : ''), 'primary big')}${btn('salvEmpty', t('emptyBtn') + (done('salvage.e') ? ' ✓' : ''), 'go big')}</div>`;
@@ -381,6 +383,10 @@ const VIEWS = {
     const all = [...new Set([...cfg.emails, ...(cfg.recent || []), ...n.to])];
     return head(t('email'), idText(n.id)) + `<div class="body"><h2>${t('mailTo')}</h2>${all.length ? `<div class="chips">${all.map(a => btn('mailPick', `<span class="num">${n.to.includes(a) ? '✓ ' : ''}${esc(a)}</span>`, n.to.includes(a) ? 'on' : '', a).replace('<button', `<button aria-pressed="${n.to.includes(a)}"`)).join('')}</div>` : ''}
     ${addrField(n, 'mailAdd')}<p style="margin-top:22px">${btn('mailSend', `${t('sendNow')} (${n.to.length})`, 'go wide big')}</p></div>`;
+  },
+  people(n) {
+    const list = people();
+    return head(t('onRep'), idText(id)) + `<div class="body"><p class="mute" style="margin-bottom:12px">${t('onRepHelp')}</p><div class="list">${list.map(x => btn('dropName', `<bdi>${esc(x)}</bdi><small class="warn">${list.length > 1 ? t(n.ask === x ? 'sure' : 'del') : ''}</small>`, '', x)).join('')}</div></div>`;
   },
   reset(n) {
     const names = { all: t('resetAll'), wipe: t('resetWipe') }, name = x => names[x] || siteName(x);
@@ -516,6 +522,14 @@ const ACT = {
     saveNav(); render(true); sync();
   },
   history() { history = null; push({ v: 'history' }); if (cfg.api) api('reports').then(r => { history = r.reports; if (nav().v === 'history') render(); }).catch(() => {}); },
+  people() { push({ v: 'people' }); },
+  dropName(x) { // from the report only; that device adds its name again if it presses Start again
+    const n = nav();
+    if (people().length < 2) return;
+    if (n.ask !== x) { n.ask = x; return render(); }
+    S.live(items).filter(r => r.key.startsWith('name:') && r.v === x).forEach(r => remove(r.key));
+    n.ask = ''; toast(t('saved')); render();
+  },
   settings() { push({ v: 'settings' }); },
   connect() { const x = apiId((nav().gurl || '').trim()); if (!x) return toast(t('badLink')); Object.assign(cfg, { api: x, pin: '' }); saveCfg(); needPin = true; render(true); },
   disconnect() { Object.assign(cfg, { api: '', pin: '', emails: [], outbox: [] }); saveCfg(); location.hash = ''; needPin = false; online = true; render(true); },
