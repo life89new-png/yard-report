@@ -54,7 +54,7 @@ const Data = (() => {
     s.index = { ...old, ...s.index };
     try {
       const { reports, emails, to } = await call(s.link, s.act + 'reports'), first = reports.length ? reports[reports.length - 1].id : '';
-      for (const r of reports) if (r.names[0] === '(deleted)') { delete s.index[r.id]; delete s.shifts[r.id]; idb('readwrite', o => o.delete(`r:${c.api}:${sys}:${r.id}`)); } else s.index[r.id] = { finished: r.finished, names: r.names };
+      for (const r of reports) if (sys === 'yard' && r.names[0] === '(deleted)') { delete s.index[r.id]; delete s.shifts[r.id]; idb('readwrite', o => o.delete(`r:${c.api}:${sys}:${r.id}`)); } else s.index[r.id] = { finished: r.finished, names: r.names };
       if (reports.length !== 200) for (const id of Object.keys(s.index)) if (id < first) { delete s.index[id]; delete s.shifts[id]; idb('readwrite', o => o.delete(`r:${c.api}:${sys}:${id}`)); } // deleted in the sheet after its months are over; exactly 200 is an old script's cut-off list
       s.emails = emails; s.anyTo = !!to; // an older script answers without them
       s.error = ''; s.at = Date.now();

@@ -22,6 +22,8 @@
      tr:<id>          {type, num, zones, sets[], po, fuel:{pct, at}, gone:{at, r}}   a trailer that is followed; moves on to the next shift
      rd:<check>:<id>  {type, num, zones, sets[], po, reads[], fuel, est, at}         what one check found, as printed
      rj:<id>          {type, num, r}                                                 a rejected trailer
+     by:<check> {v}   the name on a check that is not finished        dev:<device> {v, os, at}   who uses the system
+     name:~ {v}   the report was deleted (what it held has gone:1)
      done:<check> {v, name}   name:<device> {v}   meta:setup {v} */
   const live = items => Object.entries(items).filter(([, r]) => !r.del).map(([key, r]) => ({ key, ...r }));
   const byAge = (a, b) => (a.c || a.t) - (b.c || b.t) || (a.key < b.key ? -1 : 1);
@@ -81,7 +83,8 @@
       page.push(['text', s, x, yy, size, o]);
     };
     const field = (label, v, x, max) => { text(label, x, y, 10); const w = width(label, 10) + 5; text(v, x + w, y, 11, max - w, { b: 1, c: INK }); };
-    const names = done && !done.del && done.name ? done.name : [...new Set(list(items, 'name:').map(n => n.v))].join(', ');
+    // one name: whoever finished this check, or printed or sent it before that. Older reports have a name for each device
+    const names = done && !done.del && done.name ? done.name : val(items, 'by:' + r) || (list(items, 'done:').length || list(items, 'by:').length ? '' : [...new Set(list(items, 'name:').map(n => n.v))].join(', '));
     function newPage() {
       pages.push(page = []); y = 50;
       text(pages.length > 1 ? TITLE + ' (continued)' : TITLE, W / 2, y, 18, 0, { a: 'm', b: 1 });

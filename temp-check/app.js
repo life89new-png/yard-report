@@ -32,6 +32,12 @@ const TEXT = {
   checking: ['جاري الاتصال…', 'Connecting…'], noReach: ['لم يصل إلى Google. تأكد من الشبكة، ومن أن النشر على Anyone', 'Could not reach Google. Check the signal, and that the script is deployed for Anyone'], pin: ['رمز الدخول', 'Access code'], pinBad: ['الرمز غير صحيح', 'Wrong code'], pinLock: ['محاولات كثيرة، انتظر ١٠ دقائق', 'Too many tries, wait 10 minutes'], enter: ['دخول', 'Enter'],
   trial: ['نسخة تجربة: البيانات على هذا الجهاز فقط. الطباعة المباشرة والإيميل يعملان بعد التركيب؛ هنا احفظ PDF واطبعه.', 'Trial copy: data stays on this device only. Direct printing and email work once it is installed; here, save the PDF and print that.'], local: ['غير مربوط بـ Google: البيانات على هذا الجهاز فقط. اربطه من الإعدادات.', 'Not connected to Google: data stays on this device only. Connect it in Settings.'],
   offline: ['بدون اتصال – محفوظ على الجهاز', 'Offline – saved on this phone'], full: ['ذاكرة الجهاز ممتلئة، لم يتم الحفظ', 'This phone’s storage is full, not saved'], loadFail: ['تعذّر فتح التقرير', 'The report could not be opened'], none: ['لا يوجد', 'None yet'], finished: ['مكتمل', 'finished'], unfinished: ['غير مكتمل', 'not finished'],
+  devs: ['الأجهزة والأشخاص', 'Devices and people'], devsHelp: ['كل جهاز يستخدم النظام يُضاف هنا لحاله أول ما يكتب السايق اسمه. الحذف يشيله من القائمة فقط، ويرجع إذا بدأ شفت جديد. لمنع شخص من الدخول غيّر رمز الدخول في Google.', 'Every device is added here by itself once its driver enters a name. Deleting only takes it off the list; it returns when it starts another shift. To keep someone out, change the access code in Google.'],
+  thisDev: ['هذا الجهاز', 'this device'], pc: ['كمبيوتر', 'Computer'], lastUse: ['آخر استخدام', 'last used'], change: ['تغيير', 'Change'],
+  editRep: ['تعديل التقرير', 'Edit report'], delRep: ['حذف التقرير', 'Delete report'], delRepHelp: ['ينحذف التقرير بكل فحوصاته من كل الأجهزة، ويمكن استرجاعه من أسفل "التقارير السابقة". التريلات الموجودة تبقى بالشفت الحالي.', 'The report goes from every device with all its checks. It can be brought back from the bottom of Past reports. Trailers still here stay in the current shift.'], goneReps: ['تقارير محذوفة', 'Deleted reports'], bringBack: ['استرجاع التقرير', 'Restore report'], restored: ['تم الاسترجاع', 'Restored'],
+  oldEdit: ['أنت تعدّل تقرير قديم. كل تعديل يُحفظ لحاله.', 'You are editing an old report. Every change is saved by itself.'], backNow: ['رجوع للشفت الحالي', 'Back to the current shift'], backFirst: ['ارجع للشفت الحالي أولاً', 'Go back to the current shift first'],
+  editName: ['تعديل الاسم', 'Edit name'], onRep: ['الاسم على التقرير', 'Name on the report'], onRepHelp: ['اختر اسم أو اكتبه. يظهر هذا الاسم فقط، والتريلات تبقى كما هي.', 'Choose a name or type it. Only this name will be shown; the trailers stay.'],
+  hours: ['النهاري: 5 صباحاً – 5 مساءً. الليلي: 5 مساءً – 5 صباحاً.', 'Day: 5 AM – 5 PM. Night: 5 PM – 5 AM.'], notNow: ['حسب الساعة، الشفت الآن هو', 'By the clock, the shift now is'], resumeOld: ['أكمل الشفت السابق', 'Continue the earlier shift'],
   add: ['إضافة', 'Add'], mailTo: ['لمين بدك ترسله؟', 'Who should get it?'], mailNew: ['إضافة إيميل', 'Add an address'], sendNow: ['إرسال', 'Send'], pickOne: ['اختر إيميل واحد على الأقل', 'Choose at least one address'], oldCode: ['الإرسال لعناوين مختارة يحتاج نسخة Code.gs الجديدة في Google', 'Sending to chosen addresses needs the new Code.gs in Google'],
   mailListHelp: ['كل تقرير يُرسل لكل هذه الإيميلات. أضف قد ما بدك (حتى 20).', 'Every report goes to all of these addresses. Add as many as you need (up to 20).'], iosHint: ['للطباعة من الآيفون: اضغط طباعة، ثم اختر Print (طباعة) من القائمة.', 'To print from an iPhone: press Print, then choose Print in the menu.'], tapAgain: ['الملف جاهز. اضغط مرة ثانية.', 'The file is ready. Press again.'],
 };
@@ -70,8 +76,12 @@ function localPrev() {
   return null;
 }
 function keep() { if (!store.set('r.' + id, items)) toast(t('full')); edits++; queueSync(); }
+const GONE = '(deleted)', isGone = its => S.val(its, 'name:~') === GONE; // Google lists every report with its names, so this is how a deleted one is told apart
+let back = store.get('back', null); // {id}: the shift to return to while an old report is being edited
 function put(key, rec) { // every change goes through here
-  const old = items[key], now = Math.max(Date.now(), old ? old.t + 1 : 0);
+  if (/^(rd|rj|done):/.test(key) && isGone(items)) remove('name:~'); // the shift is used again
+  // A trailer corrected in an old report keeps its old time, so it never replaces what a later shift has recorded about it
+  const old = items[key], now = back && old && key.startsWith('tr:') ? old.t + 1 : Math.max(Date.now(), old ? old.t + 1 : 0);
   items[key] = { c: old && old.c || now, ...rec, t: now };
   keep();
 }
@@ -81,7 +91,7 @@ const plain = r => { const { t: _t, c: _c, key: _k, ...rest } = r; return rest; 
 /* The next shift goes on with the trailers still here, and with the newest types and fuel numbers.
    Records keep the time of their last change, so two phones starting the same shift end up with the same list. */
 function takeOver() {
-  if (!id) return;
+  if (!id || back) return;
   let changed = false;
   for (const [k, r] of Object.entries(prev ? prev.items : {})) {
     if (!k.startsWith('tr:')) continue;
@@ -93,7 +103,7 @@ function takeOver() {
   if (changed) keep();
 }
 const setup = () => { // the original types are always offered, so none of them can get lost
-  const v = id ? S.setupOf(items) : (store.get('setup', null) || { v: S.DEFAULT }).v;
+  const v = id && !back ? S.setupOf(items) : (store.get('setup', null) || { v: S.DEFAULT }).v;
   return { ...v, types: [...S.DEFAULT.types, ...v.types.filter(x => !original(typeName(x)))] };
 };
 const typeName = x => x.name || x, original = name => S.DEFAULT.types.some(x => typeName(x) === name);
@@ -103,7 +113,66 @@ function changeSetup(work) {
   work(v);
   const rec = { v, t: Math.max(Date.now(), old ? old.t + 1 : 0) };
   store.set('setup', rec);
-  if (id) { items['meta:setup'] = rec; keep(); }
+  if (id && !back) { items['meta:setup'] = rec; keep(); }
+}
+
+/* ---- The devices. Their records travel from shift to shift in the reports themselves; the newest of each counts ---- */
+const osName = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? 'Android' : 'pc'; };
+function carryDevs() {
+  const all = store.get('devs', {});
+  let mine = false;
+  for (const its of [prev && prev.items, items]) for (const k in its || {}) if (k.startsWith('dev:') && (!all[k] || its[k].t > all[k].t)) all[k] = its[k];
+  store.set('devs', all);
+  if (id && !back) for (const k in all) if (!items[k] || all[k].t > items[k].t) { items[k] = all[k]; mine = true; }
+  if (mine) keep();
+  return all;
+}
+function register(began) { // when a shift begins; a device that was already working is added after its first sync
+  const all = carryDevs(), r = all['dev:' + cfg.dev];
+  if (!id || back || !cfg.name || (r && !began) || (r && !r.del && r.v === cfg.name && r.at === id)) return;
+  put('dev:' + cfg.dev, { v: cfg.name, os: osName(), at: id }); carryDevs();
+}
+const devices = () => Object.entries(carryDevs()).filter(([, r]) => !r.del && r.v).map(([key, r]) => ({ key, ...r })).sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : a.v < b.v ? -1 : 1);
+
+/* ---- The name: one on each check, and one for the shift in the list of reports ---- */
+let known = !!cfg.name; // this device already has its name; it is asked for once
+function sign(name = cfg.name) {
+  S.live(items).filter(r => r.key.startsWith('name:') && r.key !== 'name:' + cfg.dev).forEach(r => remove(r.key));
+  if (S.val(items, 'name:' + cfg.dev) !== name) put('name:' + cfg.dev, { v: name });
+}
+function signOpen(n = nav()) { // printed or sent before the check was finished: named after who did that
+  if (n.id !== id || back) return;
+  const open = roundsOf({ id, items }, n.r).filter(r => !doneAt(r) && S.val(items, 'by:' + r) !== cfg.name);
+  if (open.length) { sign(); open.forEach(r => put('by:' + r, { v: cfg.name })); render(); }
+}
+const nameOn = (its, r) => { const d = its['done:' + r]; return (d && !d.del && d.name) || S.val(its, 'by:' + r) || ''; };
+const namesOf = (rep, r) => { const l = [...new Set(roundsOf(rep, r).map(i => nameOn(rep.items, i)).filter(Boolean))]; return l.length ? l : [...new Set(S.list(rep.items, 'name:').map(x => x.v))]; };
+
+/* ---- Old reports: changed, deleted, brought back. The trailers themselves (tr:) stay, the later shifts go on with them ---- */
+const HELD = /^(rd|rj|done|by|name):/;
+async function saveOld(rep, change) { // Google first: a deleted report must not come back from another phone
+  const its = JSON.parse(JSON.stringify(rep.items)), now = Date.now();
+  for (const k in its) if (HELD.test(k)) { const r = change(k, its[k]); if (r) its[k] = { ...r, t: Math.max(now, its[k].t + 1) }; }
+  const mark = its['name:~'];
+  its['name:~'] = { ...(isGone(rep.items) ? { del: true } : { v: GONE }), t: Math.max(now, mark ? mark.t + 1 : 0) };
+  return pushOld(rep, its);
+}
+async function pushOld(rep, its) {
+  if (cfg.api) try { S.merge(its, (await api('sync', { id: rep.id, items: its })).items); }
+  catch (e) { if (e.status === 401) { needPin = true; render(); } else toast(e.status ? `${t('loadFail')} (${e.message})` : t('needNet')); return false; }
+  if (!cfg.api || store.get('r.' + rep.id, null)) store.set('r.' + rep.id, its);
+  if (rep.id === id) items = its;
+  prev = id ? localPrev() : null;
+  return true;
+}
+function openShift(target, its, r) {
+  id = target; store.set('cur', id); items = its || store.get('r.' + id, {}); store.set('r.' + id, items); store.set('back', back);
+  prev = localPrev(); viewing = null; start = null; takeOver(); goHome(); if (r != null) push({ v: 'round', r }); sync();
+}
+function leaveOld() { // back to the shift that was open before an old report was changed
+  const to = back && back.id; back = null; store.set('back', null);
+  if (to) return openShift(to);
+  id = null; items = {}; prev = null; store.set('cur', null); ACT.toStart();
 }
 
 /* ---- Shift: 5:00 to 17:00 is day; a night shift belongs to the date it began ---- */
@@ -115,8 +184,8 @@ function shiftNow() {
   return shiftId(d, day ? 'D' : 'N');
 }
 function moveDay(i, n) { const d = new Date(+i.slice(0, 4), +i.slice(5, 7) - 1, +i.slice(8, 10) + n, 12); return shiftId(d, i.slice(-1)); }
-const nextShift = i => i.endsWith('D') ? i.slice(0, 10) + '-2N' : moveDay(i, 1).slice(0, 10) + '-1D';
-function suggestShift() { const now = shiftNow(); return id && now <= id && doneAt(3) ? nextShift(id) : now; }
+// A device left on an earlier shift opens on the start screen, so nobody goes on in the report of the shift before
+const behind = () => id && !back && !needPin && id < shiftNow() && nav().v !== 'start';
 const idText = i => `${i.slice(0, 10)} ${t(i.endsWith('N') ? 'night' : 'day')}`;
 
 /* ---- The Google Sheet: cfg.api is the deployment id of its script ---- */
@@ -161,7 +230,7 @@ async function doSync() {
     prev = r.prev || localPrev();
     if (S.merge(items, r.items)) store.set('r.' + id, items);
     if (edits !== before) queueSync(); // typed while this was on its way
-    takeOver();
+    takeOver(); register(false);
     if (!wasOnline || JSON.stringify(items) !== was) softRender();
     await flushOutbox();
     return true;
@@ -198,7 +267,7 @@ async function sendMail(rid, r, to) { // to: chosen addresses, or nothing for al
 }
 
 /* ---- Moving between screens; the position and the unsaved entry are kept ---- */
-const saveNav = () => store.set('nav', stack.filter(n => !['report', 'mail'].includes(n.v) || n.id === id));
+const saveNav = () => store.set('nav', stack.filter(n => !['report', 'mail', 'people'].includes(n.v) || n.id === id));
 function push(n) { dupOk = ''; stack.push(n); saveNav(); render(true); }
 function pop() { dupOk = ''; if (stack.length > 1) stack.pop(); saveNav(); render(true); }
 function swap(n) { dupOk = ''; stack[stack.length - 1] = n; saveNav(); render(true); }
@@ -260,7 +329,7 @@ function advance() {
   commit(n);
 }
 function commit(n) {
-  const now = Date.now(), d = n.d, f = setup().fuel;
+  const now = back && n.r != null ? +S.roundAt(id, n.r) : Date.now(), d = n.d, f = setup().fuel; // in an old report it counts from the time of that check
   if (n.mode === 'fuel') { const x = tr(n.tid); if (x) put('tr:' + n.tid, { ...plain(x), fuel: { pct: d.fuel, at: now } }); pop(); return toast(t('saved')); }
   const tid = n.tid || uid(), old = tr(tid), was = rd(n.r, tid), at = was ? was.at : now;
   const base = { type: d.type, num: d.num, zones: d.zones, sets: d.sets.slice(0, d.zones), po: d.po || '' };
@@ -328,6 +397,7 @@ const roundTag = r => {
 
 /* ---- Email addresses ---- */
 const addrField = (n, act) => `<label for="addr">${t('mailNew')}</label><div class="addr"><input id="addr" data-f="addr" class="num" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com" value="${esc(n.addr || '')}">${btn(act, t('add'), 'primary')}</div>`;
+const devBox = n => { const list = devices(); return list.length ? `<h2>${t('devs')} (${list.length})</h2><p class="mute">${t('devsHelp')}</p>${list.map(r => `<div class="row"><span><b><bdi>${esc(r.v)}</bdi></b><br><small class="mute">${r.os === 'pc' ? t('pc') : esc(r.os)}${r.key === 'dev:' + cfg.dev ? ` (${t('thisDev')})` : ''} · ${t('lastUse')} ${idText(r.at)}</small></span>${btn('devDel', t(n.dev === r.key ? 'sure' : 'del'), 'danger', r.key)}</div>`).join('')}` : ''; };
 const emailBox = n => `<p class="mute">${t('mailListHelp')}</p>${cfg.emails.map(a => `<div class="row"><span class="num">${esc(a)}</span>${btn('addrDel', t('del'), 'danger', a)}</div>`).join('')}${addrField(n, 'addrAdd')}
     <p style="margin-top:14px">${btn('autoSet', `${cfg.auto ? '☑' : '☐'} ${t('auto')}`, 'wide').replace('<button', `<button role="checkbox" aria-checked="${!!cfg.auto}"`)}</p>`;
 function typedAddresses() { // [] when nothing is typed, null when it is not an address
@@ -353,32 +423,34 @@ async function handOver() { // true when the phone took it
 }
 
 /* ---- Screens ---- */
+const oldNote = () => `<div class="note">${t('oldEdit')}<br>${btn('backNow', t('backNow'))}</div>`;
+const seen = n => n.id === id ? { id, items } : viewing;
 const VIEWS = {
   start() {
-    start = start || suggestShift();
-    const known = start === id || reportIds().includes(start), k = start.slice(-1);
-    return `<header><h1>${t('title')}</h1>${btn('lang', cfg.lang === 'ar' ? 'English' : 'العربية')}</header><div class="body"><label for="name" style="margin-top:0">${t('name')}</label><input id="name" data-f="name" value="${esc(cfg.name)}" autocomplete="name">
+    start = start || shiftNow();
+    const begun = start === id || reportIds().includes(start), k = start.slice(-1);
+    return `<header><h1>${t('title')}</h1>${btn('lang', cfg.lang === 'ar' ? 'English' : 'العربية')}</header><div class="body"><label for="name" style="margin-top:0">${t('name')}</label>${known ? `<div class="row" style="border:0;padding-top:0"><b style="font-size:22px"><bdi>${esc(cfg.name)}</bdi></b>${btn('rename', t('change'))}</div>` : `<input id="name" data-f="name" value="${esc(cfg.name)}" autocomplete="name">`}
     <label>${t('date')}</label><div class="row" style="border:0;padding:0">${btn('day', '−', '', -1).replace('<button', `<button aria-label="${t('prevDay')}"`)}<b class="num" style="font-size:22px">${start.slice(0, 10)}</b>${btn('day', '+', '', 1).replace('<button', `<button aria-label="${t('nextDay')}"`)}</div>
-    <label>${t('shift')}</label><div class="seg">${btn('shift', t('day'), 'big' + (k === 'D' ? ' on' : ''), 'D')}${btn('shift', t('night'), 'big' + (k === 'N' ? ' on' : ''), 'N')}</div>
-    <p style="margin-top:22px">${btn('begin', t(known ? 'resume' : 'start'), 'go wide big')}</p><div class="two" style="margin-top:12px">${btn('history', t('old'))}${btn('settings', t('settings'))}</div>${hosted ? '' : `<p style="margin-top:12px"><a class="link" href="${S.OUT ? '../' : 'outbound/'}">${t('other')}</a></p>`}
+    <label>${t('shift')}</label><div class="seg">${btn('shift', t('day'), 'big' + (k === 'D' ? ' on' : ''), 'D')}${btn('shift', t('night'), 'big' + (k === 'N' ? ' on' : ''), 'N')}</div><p class="mute" style="margin-top:8px">${t('hours')}</p>
+    <p style="margin-top:18px">${btn('begin', t(nav().wrong === start ? 'sure' : begun ? 'resume' : 'start'), 'go wide big')}</p>${id && id !== start && used(items) && !doneAt(3) ? `<p style="margin-top:12px">${btn('resumeOld', `${t('resumeOld')}: <bdi>${idText(id)}</bdi>`, 'wide')}</p>` : ''}<div class="two" style="margin-top:12px">${btn('history', t('old'))}${btn('settings', t('settings'))}</div>${hosted ? '' : `<p style="margin-top:12px"><a class="link" href="${S.OUT ? '../' : 'outbound/'}">${t('other')}</a></p>`}
     ${hosted || !cfg.api ? `<p class="mute" style="margin-top:20px">${t(hosted ? 'trial' : 'local')}</p>` : ''}</div>`;
   },
   home() {
-    const due = dueRound(), all = S.active(items).filter(x => x.fuel).map(x => ({ x, p: fuelOf(x) })).sort((a, b) => a.p - b.p), low = all.filter(a => isLow(a.p)).length, f = setup().fuel;
-    return head(t('title'), `${idText(id)} – ${cfg.name}`) + (shiftNow() > id ? `<div class="note">${t('shiftOver')}<br>${btn('toStart', t('newShift'))}</div>` : '')
+    const due = dueRound(), all = back ? [] : S.active(items).filter(x => x.fuel).map(x => ({ x, p: fuelOf(x) })).sort((a, b) => a.p - b.p), low = all.filter(a => isLow(a.p)).length, f = setup().fuel;
+    return head(t('title'), `${idText(id)} – ${cfg.name}`) + (back ? oldNote() : shiftNow() > id ? `<div class="note">${t('shiftOver')}<br>${btn('toStart', t('newShift'))}</div>` : '')
     + `<div class="body"><h2>${t('checks')}</h2><ol class="stops">${[0, 1, 2, 3].map(r => { const c = S.list(items, `rd:${r}:`).length; return `<li class="${doneAt(r) ? 'done' : r === due ? 'now' : ''}">${btn('round', `<span class="dot">${doneAt(r) ? '✓' : r + 1}</span><span><strong class="num">${roundText(r)}</strong>${c ? `<small>${c} ${t('trailers')}</small>` : ''}</span><span class="tag">${roundTag(r)}</span>`, '', r)}</li>`; }).join('')}</ol>
     ${due != null ? `<p style="margin:10px 0 4px">${btn('round', `${t('goOn')} – <span class="num">${roundText(due)}</span>`, 'go wide big', due)}</p>` : ''}
     ${all.length ? `<h2>${t('fuelHead')}</h2>${low ? `<p class="warn" style="margin-bottom:8px">${low} ${t('needFuelN')}</p>` : ''}<div class="list">${all.map(({ x, p }) => trailerRow('fuelOnly', x, p, true, isLow(p) ? t('needFuel') : `<span class="num">${S.burn(x.sets, f).toFixed(1)}</span> ${t('perHour')}`)).join('')}</div>` : ''}
-    <div class="two" style="margin-top:20px">${btn('report', t('report'), 'primary')}${btn('history', t('old'))}${btn('settings', t('settings'))}${btn('toStart', t('newShift'))}</div><p style="margin-top:10px">${btn('reset', t('reset'), 'danger wide')}</p></div>`;
+    <div class="two" style="margin-top:20px">${btn('report', t('report'), 'primary')}${btn('history', t('old'))}${btn('settings', t('settings'))}${back ? '' : btn('toStart', t('newShift'))}</div>${back ? '' : `<p style="margin-top:10px">${btn('reset', t('reset'), 'danger wide')}</p>`}</div>`;
   },
   round({ r }) {
     const left = pending(r), got = S.list(items, `rd:${r}:`), rej = S.list(items, 'rj:'), gone = S.list(items, 'tr:').filter(x => x.gone && x.gone.r === r && x.gone.id === id);
-    return head(`${t('title')} ${roundText(r)}`, idText(id)) + `<div class="body">
+    return head(`${t('title')} ${roundText(r)}`, idText(id)) + (back ? oldNote() : '') + `<div class="body">
     ${left.length ? `<p style="margin-bottom:6px">${btn('walk', `${t('goOn')} (${left.length} ${t('left')})`, 'go wide big')}</p>` : ''}
     <p>${btn('add', `+ ${t('newTr')}<small style="display:block;font-weight:500">${t('addHelp')}</small>`, (left.length ? 'primary' : 'go') + ' wide big')}</p>
     ${got.length ? `<h2>${t('checked')} (${got.length})</h2><p class="mute" style="margin-bottom:8px">${t('tapEdit')}</p><div class="list">${got.map(x => trailerRow('edit', x, x.fuel, x.est, x.reads.length ? temps(x.reads) : `Route ${num(x.po || '–')}`)).join('')}</div>` : ''}
     <h2 style="margin-top:30px">${t('rejected')}${rej.length ? ` (${rej.length})` : ''}</h2><p class="mute" style="margin-bottom:8px">${t('rejHelp')}</p><div class="list">${rej.map(x => btn('editRej', `${num(x.num)}<small><bdi>${esc(x.type)}</bdi></small>`, '', x.key)).join('')}${btn('addRej', t('addRej'))}</div>
-    ${gone.length ? `<h2>${t('gone')}</h2>${gone.map(x => `<div class="row"><span>${num(x.num)} <small class="mute"><bdi>${esc(x.type)}</bdi></small></span>${btn('restore', t('restore'), '', tidOf(x))}</div>`).join('')}` : ''}${got.length || rej.length || gone.length ? `<p style="margin-top:30px">${btn('askReset', t('reset'), 'danger quiet wide', r)}</p>` : ''}</div>
+    ${gone.length ? `<h2>${t('gone')}</h2>${gone.map(x => `<div class="row"><span>${num(x.num)} <small class="mute"><bdi>${esc(x.type)}</bdi></small></span>${btn('restore', t('restore'), '', tidOf(x))}</div>`).join('')}` : ''}${!back && (got.length || rej.length || gone.length) ? `<p style="margin-top:30px">${btn('askReset', t('reset'), 'danger quiet wide', r)}</p>` : ''}</div>
     <div class="pad">${nav().sure ? `<p class="warn" role="alert">${t('finishLeft')}</p>` : ''}${btn('finish', t('finish'), 'primary wide')}</div>`;
   },
   walk({ r, tid }) {
@@ -414,12 +486,13 @@ const VIEWS = {
   report(n) {
     const rep = n.id === id ? { id, items } : viewing;
     if (!rep) return head(idText(n.id)) + '<div class="body">…</div>';
-    const have = roundsOf(rep, 'all');
+    if (isGone(rep.items)) return head(idText(n.id)) + `<div class="body"><h2>${t('goneReps')}</h2><p style="margin-top:14px">${btn('restoreRep', t('bringBack'), 'go wide big')}</p></div>`;
+    const have = roundsOf(rep, 'all'), past = n.id !== id || (id < shiftNow() && !back);
     if (!have.length) return head(t('report'), idText(n.id)) + `<div class="body">${t('nothing')}</div>`;
     if (n.r !== 'all' && !have.includes(n.r)) n.r = have[have.length - 1];
     const canShare = !hosted && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] });
     return head(t('report'), idText(n.id)) + `<div class="body" style="flex:none"><div class="seg" style="margin-bottom:12px">${have.map(r => btn('repRound', num(S.roundName(n.id, r)), n.r === r ? 'on' : '', r)).join('')}${have.length > 1 ? btn('repRound', t('allChecks'), n.r === 'all' ? 'on' : '', 'all') : ''}</div>
-    <div class="two">${hosted ? '' : btn('print', t('print'), 'primary')}${cfg.api ? btn('email', t('email'), 'go') : ''}${btn('pdf', t('pdf'), hosted ? 'primary' : '')}${canShare ? btn('share', t('share')) : ''}${btn('zoom', t('zoom'))}${n.id === id && n.r !== 'all' ? btn('round', t('editCheck'), '', n.r + '!') : ''}</div><p class="mute" style="margin-top:12px">${S.ios && !hosted ? t('iosHint') + ' ' : ''}${t('signHelp')}</p></div>
+    <div class="two">${hosted ? '' : btn('print', t('print'), 'primary')}${cfg.api ? btn('email', t('email'), 'go') : ''}${btn('pdf', t('pdf'), hosted ? 'primary' : '')}${canShare ? btn('share', t('share')) : ''}${btn('zoom', t('zoom'))}${n.id === id && n.r !== 'all' ? btn('round', t('editCheck'), '', n.r + '!') : ''}${n.id !== id ? btn('editRep', t('editRep')) : ''}${btn('people', t('editName'))}${past ? btn('delRep', t(n.sure ? 'sure' : 'delRep'), 'danger') : ''}</div>${n.sure ? `<p class="mute" style="margin-top:10px">${t('delRepHelp')}</p>` : ''}<p class="mute" style="margin-top:12px">${S.ios && !hosted ? t('iosHint') + ' ' : ''}${t('signHelp')}</p></div>
     <div class="sheets${zoom ? ' zoom' : ''}">${S.toSVG(rep, roundsOf(rep, n.r))}</div>`;
   },
   mail(n) { // the saved addresses are chosen from the start; others can be added for this one email
@@ -427,26 +500,34 @@ const VIEWS = {
     return head(t('email'), idText(n.id)) + `<div class="body"><h2>${t('mailTo')}</h2>${all.length ? `<div class="chips">${all.map(a => btn('mailPick', `<span class="num">${n.to.includes(a) ? '✓ ' : ''}${esc(a)}</span>`, n.to.includes(a) ? 'on' : '', a).replace('<button', `<button aria-pressed="${n.to.includes(a)}"`)).join('')}</div>` : ''}
     ${addrField(n, 'mailAdd')}<p style="margin-top:22px">${btn('mailSend', `${t('sendNow')} (${n.to.length})`, 'go wide big')}</p></div>`;
   },
+  people(n) { // the name on the check, or on every check of the shift
+    const rep = seen(n); if (!rep) return head(t('editName')) + '<div class="body">…</div>';
+    const now = namesOf(rep, n.r), all = [...new Set([...now, ...devices().map(r => r.v)])], val = (n.nm || '').trim();
+    return head(t('editName'), `${idText(n.id)} – ${n.r === 'all' ? t('allChecks') : S.roundName(n.id, n.r)}`) + `<div class="body"><p class="mute">${t('onRepHelp')}</p><p style="margin:10px 0">${t('onRep')}: <b><bdi>${esc(now.join(', ')) || '–'}</bdi></b></p>
+    ${all.length ? `<div class="chips">${all.map(x => btn('pickName', `<bdi>${esc(x)}</bdi>`, val === x ? 'on' : '', x)).join('')}</div>` : ''}
+    <label for="nm">${t('name')}</label><input id="nm" data-f="nm" value="${esc(n.nm || '')}" maxlength="40" autocomplete="off"><p style="margin-top:18px">${btn('saveName', t('save'), 'go wide big')}</p></div>`;
+  },
   reset({ ask }) {
     const name = x => x === 'shift' ? t('resetShift') : x === 'all' ? t('resetAll') : `${t('resetRound')} ${roundText(+x)}`;
     if (ask != null) return head(t('reset'), idText(id)) + `<div class="body"><h2>${t('resetSure')}</h2><p style="font-size:24px;font-weight:750;margin:6px 0 10px"><bdi>${name(ask)}</bdi></p><p class="mute">${t(ask === 'shift' ? 'resetShiftHelp' : ask === 'all' ? 'resetAllHelp' : 'resetRoundHelp')}</p><div class="acts" style="margin-top:20px">${btn('back', t('cancel'))}${btn('resetYes', t('resetYes'), 'no')}</div></div>`;
     return head(t('reset'), idText(id)) + `<div class="body"><h2>${t('resetPick')}</h2><div class="list">${[0, 1, 2, 3].filter(r => S.usedRound(items, r)).map(r => btn('askReset', name(r), '', r)).join('')}${btn('askReset', name('shift'), 'danger', 'shift')}${cfg.api ? '' : btn('askReset', name('all'), 'danger', 'all')}</div></div>`;
   },
   history() {
-    const list = history || reportIds().filter(i => used(store.get('r.' + i, {}))).map(i => { const x = store.get('r.' + i, {}); return { id: i, finished: !!S.val(x, 'done:3'), names: S.list(x, 'name:').map(r => r.v) }; });
-    return head(t('old')) + `<div class="body"><div class="list">${list.map(r => btn('open', `<span>${idText(r.id)}</span><small>${esc(r.names.join(', '))}<br>${t(r.finished ? 'finished' : 'unfinished')}</small>`, '', r.id)).join('') || t('none')}</div></div>`;
+    const list = history || reportIds().filter(i => { const x = store.get('r.' + i, {}); return used(x) || isGone(x); }).map(i => { const x = store.get('r.' + i, {}); return { id: i, finished: !!S.val(x, 'done:3'), names: S.list(x, 'name:').map(r => r.v) }; });
+    const gone = list.filter(r => r.names[0] === GONE), rows = l => l.map(r => btn('open', `<span>${idText(r.id)}</span><small>${esc(r.names.join(', '))}<br>${t(r.finished ? 'finished' : 'unfinished')}</small>`, '', r.id)).join('');
+    return head(t('old')) + `<div class="body"><div class="list">${rows(list.filter(r => !gone.includes(r))) || t('none')}</div>${gone.length ? `<h2 style="margin-top:26px">${t('goneReps')}</h2><div class="list">${rows(gone.map(r => ({ ...r, names: [] })))}</div>` : ''}</div>`;
   },
   settings(n) {
     const c = setup(), field = (k, v) => `<label for="${k}">${t(k)}</label><input id="${k}" data-f="${k}" class="num" inputmode="decimal" autocomplete="off" value="${esc(n[k] ?? v)}">`;
     return head(t('settings')) + `<div class="body"><div class="seg">${btn('lang', 'العربية', cfg.lang === 'ar' ? 'on' : '', 'ar')}${btn('lang', 'English', cfg.lang === 'en' ? 'on' : '', 'en')}</div>
-    <h2>${t('types')}</h2>${c.types.map(y => ({ x: typeName(y), y })).map(({ x, y }) => `<div class="row"><span><bdi>${esc(x)}</bdi>${S.OUT ? `<br><small class="mute">${y.sets.length ? temps(y.sets) : t('dry')}</small>` : ''}</span>${original(x) ? '' : btn('delType', t(n.sure === x ? 'sure' : 'del'), 'danger', x)}</div>`).join('')}<p style="margin-top:10px">${btn('newType', t('newType'), 'wide', 'settings')}</p>
+    ${devBox(n)}<h2>${t('types')}</h2>${c.types.map(y => ({ x: typeName(y), y })).map(({ x, y }) => `<div class="row"><span><bdi>${esc(x)}</bdi>${S.OUT ? `<br><small class="mute">${y.sets.length ? temps(y.sets) : t('dry')}</small>` : ''}</span>${original(x) ? '' : btn('delType', t(n.sure === x ? 'sure' : 'del'), 'danger', x)}</div>`).join('')}<p style="margin-top:10px">${btn('newType', t('newType'), 'wide', 'settings')}</p>
     <h2>${t('fuelSet')}</h2><p class="mute">${t('fuelHelp')}</p>${['tank', 'warm', 'cold', 'low'].map(k => field(k, c.fuel[k])).join('')}<p style="margin-top:14px">${btn('saveFuel', t('save'), 'go wide')}</p>
     ${cfg.api ? `<h2>${t('emails')}</h2>${emailBox(n)}
     <h2>${t('staff')}</h2><p class="mute num" style="overflow-wrap:anywhere">${esc(staffLink())}</p><p style="margin-top:10px">${btn('copyLink', t('copy'), 'wide')}</p><p style="margin-top:8px">${btn('disconnect', t('disconnect'), 'danger quiet wide')}</p>`
     : hosted ? `<p style="margin-top:20px" class="mute">${t('trial')}</p>` : `<h2>Google</h2><label for="gurl">${t('gurl')}</label><input id="gurl" data-f="gurl" class="num" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(n.gurl || '')}"><p style="margin-top:14px">${btn('connect', t('connect'), 'go wide')}</p>`}</div>`;
   },
 };
-const anywhere = ['start', 'history', 'settings', 'report', 'mail', 'newType'];
+const anywhere = ['start', 'history', 'settings', 'report', 'mail', 'people', 'newType'];
 function render(top) {
   document.documentElement.lang = cfg.lang; document.documentElement.dir = cfg.lang === 'ar' ? 'rtl' : 'ltr';
   if (needPin) { app.innerHTML = `<header><h1>${t('title')}</h1></header><form class="body" data-go="pin"><label for="pin">${t('pin')}</label><input id="pin" type="password" autocomplete="current-password"><p style="margin-top:14px"><button class="go wide">${t('enter')}</button></p><p style="margin-top:8px">${btn('disconnect', t('cancel'), 'quiet wide')}</p></form>`; return; }
@@ -468,7 +549,7 @@ const newTrailer = (r, d) => {
   return openStep({ v: 'step', mode: 'new', r, d: { type: '', zones: 0, sets: [], reads: [], ...d } }, d ? 'zones' : 'type');
 };
 function markGone(r, tid) {
-  put('tr:' + tid, { ...plain(tr(tid)), gone: { at: Date.now(), r, id } });
+  put('tr:' + tid, { ...plain(tr(tid)), gone: { at: back ? +S.roundAt(id, r) : Date.now(), r, id } });
   if (rd(r, tid)) remove(`rd:${r}:${tid}`);
 }
 const pdfFile = async () => { const n = nav(), rep = n.id === id ? { id, items } : viewing; return new File([await S.toPDF(rep, roundsOf(rep, n.r))], `temp-check-${S.OUT ? 'outbound-' : ''}${rep.id}${n.r === 'all' ? '' : '-' + S.roundName(rep.id, n.r).replace(' ', '')}.pdf`, { type: 'application/pdf' }); };
@@ -493,11 +574,14 @@ const ACT = {
   shift(x) { start = start.slice(0, 10) + (x === 'D' ? '-1D' : '-2N'); render(); },
   day(x) { start = moveDay(start, +x); render(); },
   toStart() { start = null; stack = [{ v: 'start' }]; saveNav(); render(true); },
+  rename() { known = false; render(); document.getElementById('name').focus(); },
+  resumeOld() { goHome(); },
   begin() {
     cfg.name = cfg.name.trim(); saveCfg();
     if (!cfg.name) { toast(t('needName')); document.getElementById('name').focus(); return; }
-    id = start; store.set('cur', id); items = store.get('r.' + id, {}); prev = localPrev(); start = null; takeOver();
-    if (S.val(items, 'name:' + cfg.dev) !== cfg.name) put('name:' + cfg.dev, { v: cfg.name });
+    if (start !== shiftNow() && nav().wrong !== start) { nav().wrong = start; render(); return toast(`${t('notNow')} ${idText(shiftNow())}`, 6000); }
+    known = true; back = null; store.set('back', null);
+    id = start; store.set('cur', id); items = store.get('r.' + id, {}); prev = localPrev(); start = null; takeOver(); register(true);
     goHome(); sync();
   },
   round(x) { // a finished check opens as its report; "!" opens it for changes
@@ -579,6 +663,7 @@ const ACT = {
   },
   delType(x) { if (!sure(x)) return; nav().sure = null; changeSetup(v => { v.types = v.types.filter(y => typeName(y) !== x); }); render(); toast(t('deleted')); },
   saveFuel() {
+    if (back) return toast(t('backFirst'));
     const n = nav(), cur = setup().fuel, v = {};
     for (const k of ['tank', 'warm', 'cold', 'low']) v[k] = Number(String(n[k] ?? cur[k]).replace(',', '.'));
     if (!(v.tank > 0 && v.warm > 0 && v.cold > 0 && v.low >= 0 && v.low < 100)) return toast(t('badNumber'));
@@ -590,9 +675,11 @@ const ACT = {
     const n = nav();
     if (pending(n.r).length && !n.sure) { n.sure = true; return render(); }
     const old = items['done:' + n.r];
-    put('done:' + n.r, old && !old.del ? { v: old.v, name: old.name } : { v: Date.now(), name: cfg.name });
+    const again = old && !old.del, name = back && again && old.name || cfg.name; // correcting an old report does not change whose it is
+    if (!back) sign();
+    put('done:' + n.r, { v: again ? old.v : back ? +S.roundAt(id, n.r) : Date.now(), name });
     stack = [{ v: 'home' }, { v: 'report', id, r: n.r }]; zoom = false; saveNav(); render(true);
-    if (cfg.api && cfg.auto && cfg.emails.length) sendMail(id, n.r); else toast(t('saved'));
+    if (cfg.api && cfg.auto && cfg.emails.length && !back) sendMail(id, n.r); else toast(t('saved'));
   },
   report() { zoom = false; push({ v: 'report', id, r: -1 }); },
   repRound(x) { nav().r = x === 'all' ? x : +x; saveNav(); render(); },
@@ -613,22 +700,65 @@ const ACT = {
     if (!to.length) return toast(t('pickOne'));
     if (!usual && !cfg.anyTo) return toast(t('oldCode'), 7000);
     cfg.recent = [...new Set([...to.filter(a => !cfg.emails.includes(a)), ...(cfg.recent || [])])].filter(a => !cfg.emails.includes(a)).slice(0, 6); saveCfg();
-    pop(); sendMail(rid, r, usual ? null : to);
+    signOpen(); pop(); sendMail(rid, r, usual ? null : to);
   },
   addrAdd() { const list = typedAddresses(); if (list && list.length) saveAddresses([...cfg.emails, ...list], !!cfg.auto); },
   addrDel(x) { saveAddresses(cfg.emails.filter(a => a !== x), !!cfg.auto); },
   autoSet() { saveAddresses(cfg.emails, !cfg.auto); },
-  async print() { if (!S.ios || !navigator.canShare || !await handOver()) window.print(); },
+  async print() { signOpen(); if (!S.ios || !navigator.canShare || !await handOver()) window.print(); },
   zoom() { zoom = !zoom; render(); },
   async pdf() {
+    signOpen();
     try {
       const f = await reportFile();
       if (hosted) { const d = await window.claude.use('downloads'); if (!d) return toast(t('noFile')); await d.save({ filename: f.name, data: f }); return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     } catch (e) { if (e.code !== 'declined') toast(t('noFile')); }
   },
-  async share() { if (!await handOver()) toast(t('noFile')); },
+  async share() { signOpen(); if (!await handOver()) toast(t('noFile')); },
   settings() { push({ v: 'settings' }); },
+  devDel(key) {
+    const n = nav();
+    if (n.dev !== key) { n.dev = key; return render(); }
+    n.dev = ''; const all = carryDevs(), rec = { del: true, t: Math.max(Date.now(), all[key].t + 1) };
+    store.set('devs', { ...all, [key]: rec });
+    if (id && !back) { items[key] = rec; keep(); }
+    render(); toast(t('deleted'));
+  },
+  people() { const n = nav(), now = namesOf(seen(n), n.r); push({ v: 'people', id: n.id, r: n.r, nm: now.length === 1 ? now[0] : '' }); },
+  pickName(x) { nav().nm = x; saveNav(); render(); },
+  async saveName() {
+    const n = nav(), name = (n.nm || '').trim().slice(0, 40), rep = seen(n); if (!rep) return;
+    if (!name) return toast(t('needName'));
+    const its = JSON.parse(JSON.stringify(rep.items)), here = n.id === id;
+    const set = (k, r) => { if (here) put(k, r); else its[k] = { ...r, t: Math.max(Date.now(), its[k] ? its[k].t + 1 : 0) }; };
+    for (const r of S.list(its, 'name:')) if (r.key !== 'name:' + cfg.dev) set(r.key, { del: true });
+    set('name:' + cfg.dev, { v: name });
+    for (const r of roundsOf(rep, n.r)) { const d = its['done:' + r]; if (d && !d.del) set('done:' + r, { v: d.v, name }); else set('by:' + r, { v: name }); }
+    if (!here) { if (!await pushOld(rep, its)) return; viewing = { id: rep.id, items: its }; }
+    if (nav() === n) pop();
+    toast(t('saved'));
+  },
+  editRep() {
+    const n = nav(), rep = seen(n); if (!rep) return;
+    if (back && back.id === rep.id) return leaveOld();
+    back = back || { id }; openShift(rep.id, rep.items, n.r === 'all' ? null : n.r);
+  },
+  backNow() { leaveOld(); },
+  async delRep() {
+    if (!sure()) return;
+    const n = nav(), rep = seen(n); if (!rep) return;
+    if (syncing) await syncing;
+    if (!await saveOld(rep, (k, r) => r.del ? null : { ...r, del: true, gone: 1 })) return;
+    if (rep.id === id) { id = null; items = {}; prev = null; store.set('cur', null); ACT.toStart(); } else { viewing = null; pop(); if (nav().v === 'history') { pop(); ACT.history(); } }
+    toast(t('deleted'));
+  },
+  async restoreRep() {
+    const rep = seen(nav()); if (!rep) return;
+    if (!await saveOld(rep, (k, r) => { if (!r.gone) return null; const { del, gone, ...x } = r; return x; })) return;
+    viewing = null; pop(); if (nav().v === 'history') { pop(); ACT.history(); }
+    toast(t('restored'));
+  },
   reset() { push({ v: 'reset' }); },
   askReset(x) { push({ v: 'reset', ask: x }); },
   resetYes() {
@@ -678,15 +808,19 @@ document.addEventListener('keydown', e => { // a real keyboard works too
   e.preventDefault();
 });
 addEventListener('online', sync);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { softRender(); sync(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { freshen(); softRender(); sync(); } });
 let touched = Date.now();
+const freshen = () => { if (Date.now() - touched > 3600000 && behind()) ACT.toStart(); }; // only when nobody is working on it
+setInterval(freshen, 60000);
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (Date.now() - touched > 600000) sync(); touched = Date.now(); }, true);
 setInterval(() => { if (!document.hidden && Date.now() - touched < 600000) sync(); }, 30000); // a phone left open does not keep asking
 setInterval(() => { if (!document.hidden && nav().v === 'home') softRender(); }, 60000); // times and fuel move on
 
 async function boot() {
   if (!cfg.api && !hosted) { cfg.api = apiId(new URLSearchParams(location.hash.slice(1)).get('s') || ''); saveCfg(); } // the link given to the employees
+  if (back) { id = back.id; back = null; store.set('back', null); store.set('cur', id); items = id ? store.get('r.' + id, {}) : {}; stack = [{ v: id ? 'home' : 'start' }]; } // an old report is not left open by accident
   if (id) { prev = localPrev(); takeOver(); }
+  if (behind()) { start = null; stack = [{ v: 'start' }]; saveNav(); }
   if (cfg.api && !cfg.pin) needPin = true;
   render(true);
   if (hosted) return;
