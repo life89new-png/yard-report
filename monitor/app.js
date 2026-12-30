@@ -10,6 +10,7 @@ const TEXT = {
   hereNow: ['موجودة الآن', 'Here now'], running: ['شغالة على ديزل', 'Running on diesel'], low: ['بدها وقود', 'Need fuel'], low1: ['بدها وقود', 'Needs fuel'], all: ['الكل', 'All'], fuelOnly: ['التريلات الشغالة فقط', 'Running trailers only'], none: ['لا يوجد', 'Nothing here'],
   num: ['رقم التريلا', 'Trailer #'], type: ['النوع', 'Type'], sys: ['النظام', 'System'], ref: ['PO / Route', 'PO / Route'], refY: ['الباب / الحمولة', 'Door / load'], set: ['المثبتة', 'Set'], read: ['القراءة', 'Reading'], fuel: ['الوقود', 'Fuel'], lasts: ['يوصل حد التعبئة بعد', 'Until refuel level'], hours: ['ساعة', 'h'], arrived: ['دخلت', 'Arrived'], departed: ['طلعت', 'Left'], status: ['الحالة', 'Status'], stay: ['مدة البقاء', 'Stay'], day1: ['يوم', 'd'],
   sIn: ['دخلت', 'Arrived'], sOut: ['طلعت', 'Left'], sInOut: ['دخلت وطلعت', 'Arrived and left'], sHere: ['موجودة', 'Here'], sRej: ['Rejected', 'Rejected'], sSeen: ['آخر ظهور', 'Last seen'], before: ['قبل', 'before'],
+  runList: ['التريلات الشغالة وفيها وقود', 'Trailers running on fuel'], printList: ['طباعة القائمة', 'Print this list'], empReports: ['تقارير الموظفين', 'Employees’ reports'], allReports: ['كل التقارير', 'All reports'],
   reports: ['التقارير', 'Reports'], dayShift: ['نهاري', 'Day'], nightShift: ['ليلي', 'Night'], date: ['التاريخ', 'Date'], goto: ['اذهب إلى يوم', 'Go to a day'], openDay: ['قائمة اليوم', 'Day list'], prevM: ['الشهر السابق', 'Previous month'], nextM: ['الشهر التالي', 'Next month'], prevD: ['اليوم السابق', 'Previous day'], nextD: ['اليوم التالي', 'Next day'], trailersOf: ['تريلات يوم', 'Trailers on'], present: ['موجودة خلال اليوم', 'Here that day'], unfinished: ['غير مكتمل', 'not finished'], daysHelp: ['الرقم = عدد التريلات بالتقرير. اضغط عليه لفتح التقرير.', 'The number is how many trailers the report has. Tap it to open the report.'],
   print: ['طباعة', 'Print'], pdf: ['حفظ PDF', 'Save PDF'], email: ['إرسال بالإيميل', 'Send by email'], printDay: ['طباعة كل تقارير اليوم', 'Print all reports of the day'], wholeShift: ['كل الشفت', 'Whole shift'], sending: ['جاري الإرسال…', 'Sending…'], sent: ['تم إرسال الإيميل إلى', 'Email sent to'], mailFail: ['فشل إرسال الإيميل', 'The email could not be sent'], noMail: ['لا يوجد إيميل محفوظ. أضفه من إعدادات برنامج', 'No email address is saved. Add one in the settings of'], needConn: ['الإيميل يحتاج ربط Google من الإعدادات', 'Email needs the Google connection in Settings'], noReport: ['التقرير غير متوفر', 'This report is not available'], noRounds: ['لا يوجد فحص بهذا الشفت', 'No check in this shift'],
   last7: ['٧ أيام', '7 days'], last30: ['٣٠ يوم', '30 days'], last90: ['٩٠ يوم', '90 days'], inPerDay: ['التريلات الداخلة كل يوم', 'Trailers arriving each day'], outPerDay: ['التريلات الطالعة كل يوم', 'Trailers leaving each day'], byType: ['حسب النوع', 'By type'], byTypeHelp: ['اضغط على النوع لجدوله وتحليله.', 'Tap a type for its own table and charts.'], avgDay: ['معدل الدخول باليوم', 'Arrivals per day'], avgStay: ['معدل البقاء', 'Average stay'], offSet: ['قراءات بعيدة أكثر من 5° عن المثبتة', 'Readings more than 5° off the set temp'], rejected: ['Rejected', 'Rejected'], table: ['عرض الأرقام كجدول', 'Show the numbers as a table'], listOf: ['كل التريلات من هذا النوع', 'All trailers of this type'], list: ['القائمة', 'List'],
@@ -47,10 +48,10 @@ function toast(s, ms = 2500) { const el = document.getElementById('toast'); el.t
 
 /* ---- State of the screens. The address says which screen: #live #days #day/<date> #report/<sys>/<shift>/<check|all> #stats #type/<name> #trip/<key> #search/<number> #settings ---- */
 let recheck = ''; // an old report is read again each time it is opened
-const ui = { sys: 'both', type: '', fuel: false, state: '', range: 30, sort: {}, month: '' };
+const ui = { sys: 'both', type: '', fuel: true, rep: '', round: '', state: '', range: 30, sort: {}, month: '' };
 const route = () => { const [v, ...a] = location.hash.slice(1).split('/').map(decodeURIComponent); return { v: v || 'live', a }; };
 const inSys = x => ui.sys === 'both' ? x.sys !== 'yard' : x.sys === ui.sys;
-let checked = null, all = [], docs = null; // docs: what Print, PDF and Email use on this screen
+let checked = null, all = [], listDocs = null, docs = null; // docs: what Print, PDF and Email use on this screen
 const sysChips = () => `<div class="chips">${['both', 'in', 'out', 'yard'].map(k => btn('sys', t(k), ui.sys === k ? 'on' : '', k)).join('')}</div>`;
 
 /* ---- A table that can be sorted on every column, and the same table as a paper ---- */
@@ -157,16 +158,49 @@ function flow(list) {
   return sy.length ? `<div class="grid2">${daily(t('inPerDay'), days, by('inDay'), sy)}${daily(t('outPerDay'), days, by('outDay'), sy)}</div>` : '';
 }
 
+/* ---- The reports the employees made ---- */
+const checksOf = (k, id) => { const S = SYS[k].S, items = SYS[k].shifts[id]; return k === 'yard' || !items ? [] : [0, 1, 2, 3].filter(i => S.usedRound(items, i)); };
+function lastCheck(k, id) { // the newest finished check, else the newest one begun
+  const have = checksOf(k, id), done = have.filter(i => SYS[k].S.val(SYS[k].shifts[id], 'done:' + i));
+  return k === 'yard' || !have.length ? 'all' : String((done.length ? done : have).pop());
+}
+function reportList(keys) { // the newest eight of each system: {key, k, id, fin: whole shift finished, done: something is finished, names}
+  return keys.flatMap(k => Object.keys(SYS[k].index).sort().reverse().filter(id => !SYS[k].shifts[id] || (k === 'yard' ? D.countOf(k, id) : checksOf(k, id).length)).slice(0, 8).map(id => {
+    const { finished, names } = SYS[k].index[id], items = SYS[k].shifts[id];
+    return { key: `${k}|${id}`, k, id, fin: finished, done: finished || checksOf(k, id).some(i => SYS[k].S.val(items, 'done:' + i)), names: (names || []).join(', ') };
+  })).sort((a, b) => a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+}
+function showReport(k, id, r, link) { // the paper with its buttons; link(check, text, on) chooses a check of the shift
+  const s = SYS[k], items = s.shifts[id];
+  if (!items) { if (!D.busy) D.readShift(k, id).then(() => { if (s.shifts[id]) refresh(); }); return `<p class="mute empty">${D.busy ? t('loading') + '…' : t('noReport')}</p>`; }
+  if (!s.local && recheck !== k + id) { recheck = k + id; const was = JSON.stringify(items); D.readShift(k, id, true, true).then(() => { if (JSON.stringify(s.shifts[id]) !== was) refresh(); }); }
+  const rep = { id, items }, have = checksOf(k, id);
+  if (k !== 'yard' && !have.length) return `<p class="mute empty">${t('noRounds')}</p>`;
+  if (r !== 'all' && !have.includes(+r)) r = 'all';
+  const rounds = r === 'all' ? have : [+r];
+  docs = { svg: () => s.S.toSVG(rep, rounds), pdf: () => s.S.toPDF(rep, rounds), name: `${k === 'yard' ? 'yard-report' : k === 'out' ? 'temp-check-outbound' : 'temp-check'}-${id}`, mail: { sys: k, id, part: r === 'all' || k === 'yard' ? '' : s.S.roundName(id, +r) } };
+  return `${have.length > 1 ? `<div class="chips">${link('all', t('wholeShift'), r === 'all')}${have.map(i => link(i, n(s.S.roundName(id, i)), r === String(i))).join('')}</div>` : ''}${docButtons()}<div class="sheets">${docs.svg()}</div>`;
+}
+
 /* ---- Screens ---- */
 const VIEWS = {
-  live() {
-    const here = all.filter(x => x.here && inSys(x)), fuel = here.filter(x => x.fuel != null), types = {};
-    for (const x of here) types[x.type] = (types[x.type] || 0) + 1;
-    const multi = here.filter(x => /multi/i.test(x.type)).length, rows = here.filter(x => (!ui.type || (ui.type === '*multi' ? /multi/i.test(x.type) : x.type === ui.type)) && (!ui.fuel || x.fuel != null)).sort((a, b) => (a.fuel ?? 999) - (b.fuel ?? 999));
-    const cols = ui.sys === 'yard' ? [COL.num, COL.type, { ...COL.ref, h: 'refY' }, COL.arrived, COL.stay] : [COL.num, COL.fuel, COL.type, COL.sys, COL.lasts, COL.set, COL.read, COL.ref, COL.arrived], tb = table('live', cols, rows), today = D.workDay(Date.now());
-    docs = listDoc('Trailers here now', stamp(Date.now()), cols, tb, today, 'trailers-now');
-    return `<div class="tiles">${tile(t('hereNow'), here.length)}${ui.sys === 'yard' ? '' : tile(t('running'), fuel.length) + tile(t('low'), here.filter(isLow).length, here.some(isLow) ? 'bad' : '')}</div>${sysChips()}
-    ${ui.sys === 'yard' ? `<p class="mute">${t('yardNote')}</p>` : ''}<div class="chips">${btn('type', `${t('all')} ${n(here.length)}`, ui.type ? '' : 'on')}${multi ? btn('type', `Multi ${n(multi)}`, ui.type === '*multi' ? 'on' : '', '*multi') : ''}${Object.keys(types).sort().map(k => btn('type', `<bdi>${esc(k)}</bdi> ${n(types[k])}`, ui.type === k ? 'on' : '', k)).join('')}${ui.sys === 'yard' ? '' : btn('fuel', t('fuelOnly'), ui.fuel ? 'on' : '').replace('<button', `<button aria-pressed="${ui.fuel}"`)}</div>${tb.html}${docButtons()}`;
+  live() { // Yard: the reports as they were made. Inbound and outbound: the trailers running on fuel, and then their reports
+    const yard = ui.sys === 'yard', keys = ui.sys === 'both' ? ['in', 'out'] : [ui.sys];
+    let live = '';
+    if (!yard) {
+      const here = all.filter(x => x.here && inSys(x)), fuel = here.filter(x => x.fuel != null), list = ui.fuel ? fuel : here, types = {};
+      for (const x of list) types[x.type] = (types[x.type] || 0) + 1;
+      if (ui.type && ui.type !== '*multi' && !types[ui.type]) ui.type = '';
+      const multi = list.filter(x => /multi/i.test(x.type)).length, rows = list.filter(x => !ui.type || (ui.type === '*multi' ? /multi/i.test(x.type) : x.type === ui.type)).sort((a, b) => (a.fuel ?? 999) - (b.fuel ?? 999));
+      const cols = [COL.num, COL.fuel, COL.type, COL.sys, COL.lasts, COL.set, COL.read, COL.ref, COL.arrived], tb = table('live', cols, rows);
+      listDocs = listDoc(ui.fuel ? 'Trailers running on fuel' : 'Trailers here now', stamp(Date.now()), cols, tb, D.workDay(Date.now()), 'trailers-now');
+      live = `<div class="tiles">${tile(t('running'), fuel.length)}${tile(t('low'), here.filter(isLow).length, here.some(isLow) ? 'bad' : '')}${tile(t('hereNow'), here.length)}</div>${sysChips()}<h3>${t(ui.fuel ? 'runList' : 'hereNow')}</h3>
+      <div class="chips">${btn('fuel', t('fuelOnly'), ui.fuel ? 'on' : '').replace('<button', `<button aria-pressed="${ui.fuel}"`)}${btn('type', `${t('all')} ${n(list.length)}`, ui.type ? '' : 'on')}${multi ? btn('type', `Multi ${n(multi)}`, ui.type === '*multi' ? 'on' : '', '*multi') : ''}${Object.keys(types).sort().map(k => btn('type', `<bdi>${esc(k)}</bdi> ${n(types[k])}`, ui.type === k ? 'on' : '', k)).join('')}</div>${tb.html}<div class="acts">${btn('print', t('printList'), '', 'list')}</div>`;
+    }
+    const list = reportList(keys), pick = list.find(x => x.key === ui.rep) || list.find(x => x.done) || list[0];
+    return `${yard ? sysChips() : live}<h3>${t('empReports')}</h3>` + (pick ? `<div class="chips">${list.map(x => btn('rep', `${keys.length > 1 ? t(x.k) + ' ' : ''}${n(dShort(x.id.slice(0, 10)))} ${t(x.id.endsWith('N') ? 'nightShift' : 'dayShift')}${x.fin ? ' ✓' : ''}`, x === pick ? 'on' : '', x.key)).join('')}${go('days', t('allReports'), 'b')}</div>
+    <p style="margin:10px 0"><strong>${keys.length > 1 ? badge(pick.k) + ' ' : ''}${dayText(pick.id.slice(0, 10))} – ${t(pick.id.endsWith('N') ? 'nightShift' : 'dayShift')}</strong>${pick.names ? ` – <bdi>${esc(pick.names)}</bdi>` : ''}${pick.fin ? '' : ` <span class="mute">(${t('unfinished')})</span>`}</p>`
+      + showReport(pick.k, pick.id, ui.rep === pick.key && ui.round || lastCheck(pick.k, pick.id), (x, text, on) => btn('round', text, on ? 'on' : '', `${pick.key}|${x}`)) : `<p class="mute empty">${t(D.busy ? 'loading' : 'noReport')}</p>`);
   },
   days() {
     const m = ui.month = ui.month || D.workDay(Date.now()).slice(0, 7), days = {};
@@ -191,13 +225,8 @@ const VIEWS = {
     <div class="chips">${chip('', t('all'), list.length)}${chip('in', t('sIn'), cameN)}${chip('out', t('sOut'), leftN)}${chip('sHere', t('sHere'), c.sHere || 0)}${c.sRej ? chip('sRej', t('sRej'), c.sRej) : ''}</div>${tb.html}${docButtons()}`;
   },
   report([k, id, r]) {
-    const s = SYS[k], items = s && s.shifts[id], title = `<div class="bar"><h2>${k in SYS ? badge(k) : ''} ${go('day/' + id.slice(0, 10), dayText(id.slice(0, 10)))} ${t(id.endsWith('N') ? 'nightShift' : 'dayShift')}</h2></div>`;
-    if (!items) { if (s && !D.busy) D.readShift(k, id).then(() => { if (s.shifts[id]) refresh(); }); return title + `<p class="mute empty">${D.busy ? t('loading') + '…' : t('noReport')}</p>`; }
-    if (!s.local && recheck !== k + id) { recheck = k + id; const was = JSON.stringify(items); D.readShift(k, id, true, true).then(() => { if (JSON.stringify(s.shifts[id]) !== was) refresh(); }); }
-    const rep = { id, items }, have = k === 'yard' ? [] : [0, 1, 2, 3].filter(i => s.S.usedRound(items, i)), rounds = r === 'all' ? have : [+r];
-    if (k !== 'yard' && !have.length) return title + `<p class="mute empty">${t('noRounds')}</p>`;
-    docs = { svg: () => s.S.toSVG(rep, rounds), pdf: () => s.S.toPDF(rep, rounds), name: `${k === 'yard' ? 'yard-report' : k === 'out' ? 'temp-check-outbound' : 'temp-check'}-${id}`, mail: { sys: k, id, part: r === 'all' || k === 'yard' ? '' : s.S.roundName(id, +r) } };
-    return `${title}${have.length > 1 ? `<div class="chips">${go(`report/${k}/${id}/all`, t('wholeShift'), 'b' + (r === 'all' ? ' on' : ''))}${have.map(i => go(`report/${k}/${id}/${i}`, n(s.S.roundName(id, i)), 'b' + (r === String(i) ? ' on' : ''))).join('')}</div>` : ''}${docButtons()}<div class="sheets">${docs.svg()}</div>`;
+    const title = `<div class="bar"><h2>${k in SYS ? badge(k) : ''} ${go('day/' + id.slice(0, 10), dayText(id.slice(0, 10)))} ${t(id.endsWith('N') ? 'nightShift' : 'dayShift')}</h2></div>`;
+    return title + (k in SYS ? showReport(k, id, r, (x, text, on) => go(`report/${k}/${id}/${x}`, text, 'b' + (on ? ' on' : ''))) : `<p class="mute empty">${t('noReport')}</p>`);
   },
   stats() {
     const a = rangeDays()[0], list = all.filter(x => inSys(x) && inRange(x, a)), m = measure(list, a), types = {};
@@ -265,14 +294,16 @@ const ACT = {
   back() { if (window.history.length > 1) window.history.back(); else location.hash = 'live'; },
   refresh() { D.load(); },
   lang(x) { cfg.lang = x; D.saveCfg(); render(); },
-  sys(x) { ui.sys = x; ui.type = ''; ui.state = ''; render(); },
+  sys(x) { ui.sys = x; ui.type = ''; ui.state = ''; ui.rep = ''; ui.round = ''; render(); },
+  rep(x) { ui.rep = x; ui.round = ''; render(); },
+  round(x) { const at = x.lastIndexOf('|'); ui.rep = x.slice(0, at); ui.round = x.slice(at + 1); render(); },
   type(x) { ui.type = x; render(); },
   fuel() { ui.fuel = !ui.fuel; render(); },
   state(x) { ui.state = x; render(); },
   range(x) { ui.range = +x; render(); D.ensure(rangeDays()[0]); },
   sort(x) { const [id, h] = x.split('|'), s = ui.sort[id]; ui.sort[id] = s && s.h === h ? s.d > 0 ? { h, d: -1 } : null : { h, d: 1 }; render(); },
   month(x) { const d = D.dateOf(ui.month + '-01'); d.setMonth(d.getMonth() + +x); ui.month = D.dayOf(d).slice(0, 7); render(); D.ensure(ui.month + '-01'); },
-  print() { if (docs) printPages(docs.svg(), docs.pdf, docs.name); },
+  print(x) { const d = x === 'list' ? listDocs : docs; if (d) printPages(d.svg(), d.pdf, d.name); },
   printDay(d) {
     const parts = D.KEYS.flatMap(k => ['1D', '2N'].map(x => { const id = `${d}-${x}`, items = SYS[k].shifts[id], S = SYS[k].S; return items && D.countOf(k, id) ? [S, { id, items }, k === 'yard' ? undefined : [0, 1, 2, 3].filter(i => S.usedRound(items, i))] : null; })).filter(Boolean);
     if (parts.length) printPages(parts.map(([S, rep, r]) => S.toSVG(rep, r)).join(''), () => P.pdfOf(parts.flatMap(([S, rep, r]) => S.layout(rep, r))), 'reports-' + d); else toast(t('noReport'));

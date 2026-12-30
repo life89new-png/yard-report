@@ -99,8 +99,8 @@ const Data = (() => {
     await ensure(day);
   }
   async function poll() { // only the shift that is going on now, and the last one known
-    const now = shiftNow();
-    await pool(KEYS.filter(k => conn(SYS[k].link)).flatMap(k => [...new Set([now, latest(k)])].filter(Boolean).filter(id => id === now || !settled(id, Date.now())).map(id => () => readShift(k, id, true))));
+    const now = shiftNow(), early = new Date().getHours() >= 15 && now.endsWith('1D') ? now.slice(0, 10) + '-2N' : now; // a night yard check may begin at 15:00
+    await pool(KEYS.filter(k => conn(SYS[k].link)).flatMap(k => [...new Set([now, k === 'yard' ? early : now, latest(k)])].filter(Boolean).filter(id => id === now || !settled(id, Date.now())).map(id => () => readShift(k, id, true))));
   }
 
   /* ---- Trips: one stay of one trailer. ----
