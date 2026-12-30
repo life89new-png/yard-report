@@ -365,7 +365,7 @@ function sign(name = cfg.name) { // the report carries one name: whoever finishe
   S.live(items).filter(r => r.key.startsWith('name:') && r.key !== 'name:' + cfg.dev).forEach(r => remove(r.key));
   if (S.val(items, 'name:' + cfg.dev) !== name) put('name:' + cfg.dev, { v: name });
 }
-const signOpen = () => { if (nav().id !== id || S.val(items, 'meta:finished')) return; sign(); render(); }; // printed or sent before it was finished: named after who did that
+const signOpen = () => { if (nav().id !== id || S.val(items, 'meta:finished')) return; sign(); if (!back && Date.now() - (S.val(items, 'meta:signed') || 0) > 3e5) put('meta:signed', { v: Date.now() }); render(); }; // printed or sent before it was finished: carries the name of who did that, and the time
 /* ---- Screens ---- */
 const VIEWS = {
   start() {

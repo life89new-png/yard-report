@@ -86,7 +86,7 @@
      c:<id>    {k, q, site, n}  a count; one empty trailer with its number n counts 1        x:<id>  {title, n, txt}           note / other
      meta:layout {v} the sheet, when it was changed
      dev:<device> {v, os, at}   who uses the system, taken over by every new shift        name:~ {v}  the report was deleted (what it held has gone:1)
-     done:<area> {v}   name:<device> {v}   meta:start {v}   meta:power {v}   meta:finished {v} */
+     done:<area> {v}   name:<device> {v}   meta:start {v}   meta:signed {v} printed or sent before it was finished   meta:power {v}   meta:finished {v} */
   const live = items => Object.entries(items).filter(([, r]) => !r.del).map(([key, r]) => ({ key, ...r }));
   const byAge = (a, b) => (a.c || a.t) - (b.c || b.t) || (a.key < b.key ? -1 : 1);
   function merge(into, from) {
@@ -198,7 +198,8 @@
     text([...new Set(names)].join(', '), X0 + 50, y, 10, 170, { b: 1, c: INK });
     y += R;
     text('Date/Time', X0 + 3, y, 8);
-    text(stamp(val(items, 'meta:start') || 0) + '  ' + (report.id.endsWith('N') ? 'Night' : 'Day'), X0 + 50, y, 9, 170, { b: 1, c: INK });
+    text(stamp(val(items, 'meta:finished') || val(items, 'meta:signed') || val(items, 'meta:start') || 0) + // when it was finished; before that, when it was printed or sent
+       '  ' + (report.id.endsWith('N') ? 'Night' : 'Day'), X0 + 50, y, 9, 170, { b: 1, c: INK });
     line(X0, y, XR, y); 
     y += R;
     const top = y;
