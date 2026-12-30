@@ -1,5 +1,5 @@
 // Keeps the app opening where the yard has no signal: network first, saved copy otherwise.
-const CACHE = 'yard-13';
+const CACHE = 'yard-14';
 const FILES = ['./', 'style.css', 'sheet.js', 'app.js', 'manifest.json', 'icon.svg'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

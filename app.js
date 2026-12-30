@@ -37,7 +37,8 @@ const TEXT = {
   editSheet: ['تعديل الشيت والأبواب', 'Edit sheet and doors'], editHelp: ['التعديل يطبّق على هذا الشفت والشفتات القادمة ولكل الأجهزة. التقارير القديمة تبقى كما هي.', 'Changes apply to this shift, the next ones, and every phone. Old reports stay as they were.'],
   companies: ['الشركات', 'Companies'], addCo: ['+ إضافة شركة', '+ Add company'], coHead: ['العنوان على الورقة', 'Title on the sheet'], doorsH: ['الأبواب', 'Doors'], addDoor: ['+ إضافة باب', '+ Add door'], loadsH: ['صفوف الحمولات', 'Load rows'], addLoad: ['+ إضافة صف', '+ Add row'],
   doorNo: ['رقم الباب', 'Door number'], area: ['المنطقة', 'Area'], printIn: ['يُطبع في', 'Printed in'], loadName: ['اسم الصف', 'Row name'], up: ['↑ لفوق', '↑ Move up'], down: ['↓ لتحت', '↓ Move down'], badList: ['تريلات Bad Plastic الثابتة', 'Permanent Bad Plastic trailers'], badHelp: ['رقم بكل سطر', 'One number per line'],
-  onRep: ['الأسماء على التقرير', 'Names on the report'], onRepHelp: ['احذف الاسم الزائد، والتريلات تبقى كما هي. عند إنهاء التقرير يبقى فقط اسم من أنهاه.', 'Remove an extra name; the trailers stay. Finishing the report leaves only the name of whoever finished it.'],
+  hours: ['النهاري: 8 صباحاً – 3 مساءً. الليلي: 6 مساءً – 5 صباحاً.', 'Day: 8 AM – 3 PM. Night: 6 PM – 5 AM.'], askShift: ['هذا وقت تبديل الشفتات. اختر شفتك.', 'The shifts are changing now. Choose yours.'], notNow: ['حسب الساعة، الشفت الآن هو', 'By the clock, the shift now is'], shiftEnds: ['وقت تبديل الشفتات. إذا أنت من الشفت الجديد، ابدأ تقريرك.', 'The shifts are changing. If you are on the new shift, start your own report.'], resumeOld: ['أكمل تقرير الشفت السابق', 'Continue the earlier shift'], editName: ['تعديل الاسم', 'Edit name'],
+  onRep: ['الأسماء على التقرير', 'Names on the report'], onRepHelp: ['اختر اسم أو اكتبه. يظهر على التقرير هذا الاسم فقط، والتريلات تبقى كما هي.', 'Choose a name or type it. Only this name will be on the report; the trailers stay.'],
   devs: ['الأجهزة والأشخاص', 'Devices and people'], devsHelp: ['كل جهاز يستخدم النظام يُضاف هنا لحاله أول ما يكتب الموظف اسمه. الحذف يشيله من القائمة فقط، ويرجع إذا بدأ شفت جديد. لمنع شخص من الدخول غيّر رمز الدخول في Google.', 'Every device is added here by itself once its employee enters a name. Deleting only takes it off the list; it returns when it starts another shift. To keep someone out, change the access code in Google.'],
   thisDev: ['هذا الجهاز', 'this device'], pc: ['كمبيوتر', 'Computer'], lastUse: ['آخر استخدام', 'last used'], change: ['تغيير', 'Change'],
   editRep: ['تعديل التقرير', 'Edit report'], delRep: ['حذف التقرير', 'Delete report'], delRepHelp: ['ينحذف من كل الأجهزة، ويمكن استرجاعه من أسفل "التقارير السابقة".', 'It goes from every device. It can be brought back from the bottom of Past reports.'], goneReps: ['تقارير محذوفة', 'Deleted reports'], restore: ['استرجاع التقرير', 'Restore report'], restored: ['تم الاسترجاع', 'Restored'],
@@ -111,6 +112,9 @@ async function saveOld(rep, change) { // Google first: a deleted report must not
   for (const k in its) if (HELD.test(k)) { const r = change(k, its[k]); if (r) its[k] = { ...r, t: Math.max(now, its[k].t + 1) }; }
   const mark = its['name:~'], gone = !isGone(rep.items);
   its['name:~'] = { ...(gone ? { v: GONE } : { del: true }), t: Math.max(now, mark ? mark.t + 1 : 0) };
+  return pushOld(rep, its);
+}
+async function pushOld(rep, its) {
   if (cfg.api) try { S.merge(its, (await api('sync', { id: rep.id, items: its })).items); }
   catch (e) { if (e.status === 401) { needPin = true; render(); } else toast(e.status ? `${t('loadFail')} (${e.message})` : t('needNet')); return false; }
   if (!cfg.api || store.get('r.' + rep.id, null)) store.set('r.' + rep.id, its);
@@ -156,18 +160,22 @@ function placeDoor(def, d, site) {
   list.splice(at, 0, d);
 }
 
-/* ---- Shift: 5:00 to 17:00 is day; a night report belongs to the date it began ---- */
+/* ---- Shift: 8:00 to 15:00 is surely day, 18:00 to 5:00 surely night. Between them the shifts change, so the employee is asked.
+   A night report belongs to the date it began ---- */
 const pad2 = n => String(n).padStart(2, '0');
 const shiftId = (d, k) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}-${k === 'D' ? '1D' : '2N'}`;
 function shiftNow() {
-  const d = new Date(), h = d.getHours(), day = h >= 5 && h < 17;
-  if (h < 5) d.setDate(d.getDate() - 1);
-  return shiftId(d, day ? 'D' : 'N');
+  const d = new Date(), h = d.getHours(); // during the change the shift before it still counts
+  if (h < 8) d.setDate(d.getDate() - 1);
+  return shiftId(d, h >= 8 && h < 18 ? 'D' : 'N');
 }
+const changing = () => { const h = new Date().getHours(); return (h >= 5 && h < 8) || (h >= 15 && h < 18); };
 function moveDay(i, n) { const d = new Date(+i.slice(0, 4), +i.slice(5, 7) - 1, +i.slice(8, 10) + n, 12); return shiftId(d, i.slice(-1)); }
 const nextShift = i => i.endsWith('D') ? i.slice(0, 10) + '-2N' : moveDay(i, 1).slice(0, 10) + '-1D';
-// A finished report is followed by the next shift, even when that one is started early.
-function suggestShift() { const now = shiftNow(); return id && now <= id && S.val(items, 'meta:finished') ? nextShift(id) : now; }
+// '' while the shifts change: the employee chooses. If this device finished the one that is ending, the next one follows.
+function suggestShift() { const now = shiftNow(); return !changing() ? now : id === now && S.val(items, 'meta:finished') ? nextShift(id) : ''; }
+// A device left on an earlier shift opens on the start screen, so nobody goes on in the report of the shift before
+const stale = () => id && !back && !needPin && id < shiftNow() && nav().v !== 'start';
 const idText = i => `${i.slice(0, 10)} ${t(i.endsWith('N') ? 'night' : 'day')}`;
 
 /* ---- The Google Sheet: cfg.api is the deployment id of its script ---- */
@@ -251,7 +259,7 @@ async function sendMail(rid, to) { // to: chosen addresses, or nothing for all t
 }
 
 /* ---- Moving between screens; the position and the unsaved number are kept ---- */
-const saveNav = () => store.set('nav', stack.filter(n => !['report', 'mail'].includes(n.v) || n.id === id));
+const saveNav = () => store.set('nav', stack.filter(n => !['report', 'mail', 'people'].includes(n.v) || n.id === id));
 function push(n) { dupOk = ''; stack.push(n); saveNav(); render(true); }
 function pop() { dupOk = ''; if (stack.length > 1) stack.pop(); saveNav(); render(true); }
 function swap(n) { dupOk = ''; stack[stack.length - 1] = n; saveNav(); render(true); }
@@ -352,27 +360,28 @@ async function handOver() { // true when the phone took it
 }
 
 let known = !!cfg.name; // this device already has its name; it is asked for once
-const people = () => [...new Set(S.live(items).filter(r => r.key.startsWith('name:') && r.v).map(r => r.v))]; // one name; older reports have one for each device that opened the shift
-function sign() { // the report carries one name: whoever finishes it
+const people = (its = items) => S.val(its, 'meta:finished') && its['meta:finished'].by ? [its['meta:finished'].by] : [...new Set(S.live(its).filter(r => r.key.startsWith('name:') && r.v).map(r => r.v))]; // one name; older reports have one for each device that opened the shift
+function sign(name = cfg.name) { // the report carries one name: whoever finishes it
   S.live(items).filter(r => r.key.startsWith('name:') && r.key !== 'name:' + cfg.dev).forEach(r => remove(r.key));
-  if (S.val(items, 'name:' + cfg.dev) !== cfg.name) put('name:' + cfg.dev, { v: cfg.name });
+  if (S.val(items, 'name:' + cfg.dev) !== name) put('name:' + cfg.dev, { v: name });
 }
 const signOpen = () => { if (nav().id !== id || S.val(items, 'meta:finished')) return; sign(); render(); }; // printed or sent before it was finished: named after who did that
 /* ---- Screens ---- */
 const VIEWS = {
   start() {
-    start = start || suggestShift();
+    start = start ?? suggestShift();
     const target = start, exists = target === id || reportIds().includes(target);
     return `<header><h1>${t('title')}<small>Kroger GLRDC</small></h1>${btn('lang', cfg.lang === 'ar' ? 'English' : 'العربية')}</header>${cfg.api ? '' : `<div class="note">${t(hosted ? 'trial' : 'local')}</div>`}
     <div class="body"><label for="name">${t('name')}</label>${known ? `<div class="row" style="border:0;padding-top:0"><b style="font-size:22px"><bdi>${esc(cfg.name)}</bdi></b>${btn('rename', t('change'))}</div>` : `<input id="name" data-f="name" value="${esc(cfg.name)}" autocomplete="name">`}
-    <label>${t('shift')}</label><div class="seg">${['D', 'N'].map(k => btn('shift', t(k === 'D' ? 'day' : 'night'), start.endsWith(k) ? 'on' : '', k)).join('')}</div>
-    <div class="row" style="border:0;margin-bottom:8px">${btn('day', cfg.lang === 'ar' ? '→' : '←', '', -1).replace('<button', `<button aria-label="${t('prevDay')}"`)}<b class="num" id="day" style="font-size:20px">${target.slice(5, 7)}-${target.slice(8, 10)}-${target.slice(2, 4)}</b>${btn('day', cfg.lang === 'ar' ? '←' : '→', '', 1).replace('<button', `<button aria-label="${t('nextDay')}"`)}</div>
-    ${btn('begin', exists ? t('resume') : t('start'), 'go wide big')}
+    <label>${t('shift')}</label><div class="seg">${['D', 'N'].map(k => btn('shift', t(k === 'D' ? 'day' : 'night'), start.endsWith(k) ? 'on' : '', k)).join('')}</div><p class="mute" style="margin-top:8px">${t(start ? 'hours' : 'askShift')}</p>
+    ${start ? `<div class="row" style="border:0;margin-bottom:8px">${btn('day', cfg.lang === 'ar' ? '→' : '←', '', -1).replace('<button', `<button aria-label="${t('prevDay')}"`)}<b class="num" id="day" style="font-size:20px">${target.slice(5, 7)}-${target.slice(8, 10)}-${target.slice(2, 4)}</b>${btn('day', cfg.lang === 'ar' ? '←' : '→', '', 1).replace('<button', `<button aria-label="${t('nextDay')}"`)}</div>
+    ${btn('begin', nav().wrong === target ? t('sure') : exists ? t('resume') : t('start'), 'go wide big')}` : ''}
+    ${id && id !== target && used(items) && !S.val(items, 'meta:finished') ? `<p style="margin-top:12px">${btn('resumeOld', `${t('resumeOld')}: <bdi>${idText(id)}</bdi>`, 'wide')}</p>` : ''}
     <div class="two" style="margin-top:12px">${btn('history', t('old'))}${btn('settings', t('settings'))}</div></div>`;
   },
   home() {
     const left = unconfirmed();
-    return head(t('title'), `${cfg.name} · ${idText(id)}`) + quick() + (back ? `<div class="note">${t('oldEdit')}<br>${btn('backNow', t('backNow'))}</div>` : id < shiftNow() || S.val(items, 'meta:finished') ? `<div class="note">${t(S.val(items, 'meta:finished') ? 'finBanner' : 'shiftOver')}<br>${btn('toStart', t('newShift'))}</div>` : '')
+    return head(t('title'), `${cfg.name} · ${idText(id)}`) + quick() + (back ? `<div class="note">${t('oldEdit')}<br>${btn('backNow', t('backNow'))}</div>` : id < shiftNow() || S.val(items, 'meta:finished') || (changing() && id === shiftNow()) ? `<div class="note">${t(S.val(items, 'meta:finished') ? 'finBanner' : id < shiftNow() ? 'shiftOver' : 'shiftEnds')}<br>${btn('toStart', t('newShift'))}</div>` : '')
     + `<div class="body"><h2>${t('pick')}</h2><ol class="stops">${L().sites.map(s => {
       const got = s.steps ? s.steps.filter(d => doorRec(d)).length : S.entries(items).filter(r => r.site === s.id).length;
       const old = left.filter(r => r.site === s.id || (s.id === '400' && r.site === 'yard')).length, yard = s.id === '400' ? S.entries(items).filter(r => r.site === 'yard').length : 0;
@@ -435,7 +444,7 @@ const VIEWS = {
     if (isGone(rep.items)) return head(idText(n.id)) + `<div class="body"><h2>${t('goneReps')}</h2><p style="margin-top:14px">${btn('restoreRep', t('restore'), 'go wide big')}</p></div>`;
     const past = n.id !== id || (id < shiftNow() && !back);
     const canShare = !hosted && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] });
-    return head(idText(n.id)) + `<div class="body" style="flex:none"><div class="two">${cfg.api ? btn('email', t('email'), 'go') : ''}${hosted ? '' : btn('print', t('print'), 'primary')}${btn('pdf', t('pdf'))}${canShare ? btn('share', t('share')) : ''}${btn('zoom', t('zoom'))}${n.fin ? btn('toStart', t('newShift')) : ''}${past && !n.fin ? btn('editRep', t('editRep')) + btn('delRep', t(n.sure ? 'sure' : 'delRep'), 'danger') : ''}</div>${n.sure ? `<p class="mute" style="margin-top:10px">${t('delRepHelp')}</p>` : ''}${S.ios && !hosted ? `<p class="mute" style="margin-top:10px">${t('iosHint')}</p>` : ''}</div>
+    return head(idText(n.id)) + `<div class="body" style="flex:none"><div class="two">${cfg.api ? btn('email', t('email'), 'go') : ''}${hosted ? '' : btn('print', t('print'), 'primary')}${btn('pdf', t('pdf'))}${canShare ? btn('share', t('share')) : ''}${btn('zoom', t('zoom'))}${n.fin ? btn('toStart', t('newShift')) : ''}${past && !n.fin ? btn('editRep', t('editRep')) + btn('delRep', t(n.sure ? 'sure' : 'delRep'), 'danger') : ''}${past || S.val(items, 'meta:finished') ? btn('people', t('editName')) : ''}</div>${n.sure ? `<p class="mute" style="margin-top:10px">${t('delRepHelp')}</p>` : ''}${S.ios && !hosted ? `<p class="mute" style="margin-top:10px">${t('iosHint')}</p>` : ''}</div>
     <div class="sheets${zoom ? ' zoom' : ''}">${S.toSVG(rep)}</div>`;
   },
   mail(n) { // the saved addresses are chosen from the start; others can be added for this one email
@@ -443,9 +452,12 @@ const VIEWS = {
     return head(t('email'), idText(n.id)) + `<div class="body"><h2>${t('mailTo')}</h2>${all.length ? `<div class="chips">${all.map(a => btn('mailPick', `<span class="num">${n.to.includes(a) ? '✓ ' : ''}${esc(a)}</span>`, n.to.includes(a) ? 'on' : '', a).replace('<button', `<button aria-pressed="${n.to.includes(a)}"`)).join('')}</div>` : ''}
     ${addrField(n, 'mailAdd')}<p style="margin-top:22px">${btn('mailSend', `${t('sendNow')} (${n.to.length})`, 'go wide big')}</p></div>`;
   },
-  people(n) {
-    const list = people();
-    return head(t('onRep'), idText(id)) + `<div class="body"><p class="mute" style="margin-bottom:12px">${t('onRepHelp')}</p><div class="list">${list.map(x => btn('dropName', `<bdi>${esc(x)}</bdi><small class="warn">${list.length > 1 ? t(n.ask === x ? 'sure' : 'del') : ''}</small>`, '', x)).join('')}</div></div>`;
+  people(n) { // the one name on a report, also an old one
+    const rep = n.id === id ? { id, items } : viewing; if (!rep) return head(t('editName')) + '<div class="body">…</div>';
+    const now = people(rep.items), all = [...new Set([...now, ...devices().map(r => r.v)])], val = (n.nm || '').trim();
+    return head(t('editName'), idText(n.id)) + `<div class="body"><p class="mute">${t('onRepHelp')}</p><p style="margin:10px 0">${t('onRep')}: <b><bdi>${esc(now.join(', ')) || '–'}</bdi></b></p>
+    ${all.length ? `<div class="chips">${all.map(x => btn('pickName', `<bdi>${esc(x)}</bdi>`, val === x ? 'on' : '', x)).join('')}</div>` : ''}
+    <label for="nm">${t('name')}</label><input id="nm" data-f="nm" value="${esc(n.nm || '')}" maxlength="40" autocomplete="off"><p style="margin-top:18px">${btn('saveName', t('save'), 'go wide big')}</p></div>`;
   },
   reset(n) {
     const names = { all: t('resetAll'), wipe: t('resetWipe') }, name = x => names[x] || siteName(x);
@@ -493,7 +505,7 @@ const VIEWS = {
 function render(top) {
   document.documentElement.lang = cfg.lang; document.documentElement.dir = cfg.lang === 'ar' ? 'rtl' : 'ltr';
   if (needPin) { app.innerHTML = `<header><h1>${t('title')}</h1></header><form class="body" id="pinform"><label for="pin">${t('pin')}</label><input id="pin" type="password" autocomplete="current-password"><p style="margin-top:14px"><button class="go wide">${t('enter')}</button></p><p style="margin-top:8px"><button type="button" data-a="disconnect" class="quiet wide">${t('cancel')}</button></p><p class="mute" style="margin-top:22px">${t('checkHelp')}</p><p style="margin-top:8px"><a style="color:var(--link);font-weight:650" target="_blank" rel="noopener" href="https://script.google.com/macros/s/${esc(cfg.api)}/exec">${t('checkLink')}</a></p></form>`; return; }
-  if (!id && !['start', 'history', 'settings', 'report', 'mail'].includes(nav().v) && !nav().v.startsWith('edit')) stack = [{ v: 'start' }];
+  if (!id && !['start', 'history', 'settings', 'report', 'mail', 'people'].includes(nav().v) && !nav().v.startsWith('edit')) stack = [{ v: 'start' }];
   if (!VIEWS[nav().v]) stack = [{ v: id ? 'home' : 'start' }];
   app.innerHTML = VIEWS[nav().v](nav());
   if (S.ios && nav().v === 'report') setTimeout(reportFile, 60);
@@ -567,7 +579,8 @@ const ACT = {
   back() { pop(); },
   home() { id ? goHome() : (stack = [{ v: 'start' }], render(true)); },
   lang(x) { cfg.lang = x || (cfg.lang === 'ar' ? 'en' : 'ar'); saveCfg(); render(); },
-  shift(x) { start = start.slice(0, 10) + (x === 'D' ? '-1D' : '-2N'); render(); },
+  shift(x) { start = start ? start.slice(0, 10) + (x === 'D' ? '-1D' : '-2N') : x === 'N' && new Date().getHours() < 8 ? shiftNow() : shiftId(new Date(), x); render(); }, // at 6:00 the night is the one that began yesterday
+  resumeOld() { goHome(); },
   day(x) { start = moveDay(start, +x); render(); },
   toStart() { start = null; stack = [{ v: 'start' }]; saveNav(); render(true); },
   rename() { known = false; render(); document.getElementById('name').focus(); },
@@ -575,6 +588,7 @@ const ACT = {
     cfg.name = cfg.name.trim(); saveCfg();
     if (!cfg.name) { toast(t('needName')); document.getElementById('name').focus(); return; }
     const target = start, same = target === id;
+    if (!changing() && target !== shiftNow() && nav().wrong !== target) { nav().wrong = target; render(); return toast(`${t('notNow')} ${idText(shiftNow())}`, 6000); }
     known = true; back = null; store.set('back', null);
     id = target; store.set('cur', id); items = store.get('r.' + id, {}); prev = localPrev(); start = null; adoptLayout(); register(true);
     if (!S.val(items, 'meta:start')) put('meta:start', { v: Date.now() });
@@ -583,13 +597,23 @@ const ACT = {
     saveNav(); render(true); sync();
   },
   history() { history = null; push({ v: 'history' }); if (cfg.api) api('reports').then(r => { history = r.reports; if (nav().v === 'history') render(); }).catch(() => {}); },
-  people() { push({ v: 'people' }); },
-  dropName(x) { // from the report only; that device adds its name again if it presses Start again
-    const n = nav();
-    if (people().length < 2) return;
-    if (n.ask !== x) { n.ask = x; return render(); }
-    S.live(items).filter(r => r.key.startsWith('name:') && r.v === x).forEach(r => remove(r.key));
-    n.ask = ''; toast(t('saved')); render();
+  people() { const rid = nav().v === 'report' ? nav().id : id, now = people(rid === id ? items : viewing.items); push({ v: 'people', id: rid, nm: now.length === 1 ? now[0] : '' }); },
+  pickName(x) { nav().nm = x; saveNav(); render(); },
+  async saveName() {
+    const n = nav(), name = (n.nm || '').trim().slice(0, 40), rep = n.id === id ? { id, items } : viewing; if (!rep) return;
+    if (!name) return toast(t('nameBad'));
+    const mine = 'name:' + cfg.dev, fin = rep.items['meta:finished'], signed = fin && !fin.del;
+    if (n.id === id) { sign(name); if (signed) put('meta:finished', { v: fin.v, by: name }); }
+    else {
+      const its = JSON.parse(JSON.stringify(rep.items)), t2 = k => Math.max(Date.now(), its[k] ? its[k].t + 1 : 0);
+      for (const r of S.live(its)) if (r.key.startsWith('name:')) its[r.key] = { del: true, t: t2(r.key) };
+      its[mine] = { v: name, t: t2(mine) };
+      if (signed) its['meta:finished'] = { ...fin, by: name, t: t2('meta:finished') };
+      if (!await pushOld(rep, its)) return;
+      viewing = { id: rep.id, items: its };
+    }
+    if (nav() === n) pop();
+    toast(t('saved'));
   },
   settings() { push({ v: 'settings' }); },
   devDel(key) {
@@ -809,7 +833,7 @@ const firstOpen = s => { const i = s.steps.findIndex(d => !S.LISTS.includes(d) &
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   ACT[b.dataset.a](b.dataset.x);
-  if (id && !['start', 'report', 'history', 'settings', 'mail'].includes(nav().v) && !nav().v.startsWith('edit')) store.set('last', stack);
+  if (id && !['start', 'report', 'history', 'settings', 'mail', 'people'].includes(nav().v) && !nav().v.startsWith('edit')) store.set('last', stack);
 });
 app.addEventListener('input', e => {
   const f = e.target.dataset.f; if (!f) return;
@@ -830,9 +854,11 @@ document.addEventListener('keydown', e => { // a real keyboard works too
   e.preventDefault();
 });
 addEventListener('online', sync);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { freshen(); sync(); } });
 let touched = Date.now();
+const freshen = () => { if (Date.now() - touched > 3600000 && stale()) ACT.toStart(); }; // only when nobody is working on it
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (Date.now() - touched > 600000) sync(); touched = Date.now(); }, true);
+setInterval(freshen, 60000);
 setInterval(() => { if (!document.hidden && Date.now() - touched < 600000) sync(); }, 30000); // a phone left open does not keep asking
 
 async function boot() {
@@ -840,6 +866,7 @@ async function boot() {
   if (back) { id = back.id; back = null; store.set('back', null); store.set('cur', id); items = id ? store.get('r.' + id, {}) : {}; stack = [{ v: id ? 'home' : 'start' }]; } // an old report is not left open by accident
   if (id) prev = localPrev();
   adoptLayout();
+  if (stale()) { start = null; stack = [{ v: 'start' }]; saveNav(); }
   render(true);
   if (hosted) return;
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
