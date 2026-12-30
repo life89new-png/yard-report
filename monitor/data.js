@@ -54,7 +54,7 @@ const Data = (() => {
     s.index = { ...old, ...s.index };
     try {
       const { reports, emails, to } = await call(s.link, s.act + 'reports'), first = reports.length ? reports[reports.length - 1].id : '';
-      for (const r of reports) s.index[r.id] = { finished: r.finished, names: r.names };
+      for (const r of reports) if (r.names[0] === '(deleted)') { delete s.index[r.id]; delete s.shifts[r.id]; idb('readwrite', o => o.delete(`r:${c.api}:${sys}:${r.id}`)); } else s.index[r.id] = { finished: r.finished, names: r.names };
       if (reports.length !== 200) for (const id of Object.keys(s.index)) if (id < first) { delete s.index[id]; delete s.shifts[id]; idb('readwrite', o => o.delete(`r:${c.api}:${sys}:${id}`)); } // deleted in the sheet after its months are over; exactly 200 is an old script's cut-off list
       s.emails = emails; s.anyTo = !!to; // an older script answers without them
       s.error = ''; s.at = Date.now();
@@ -66,12 +66,12 @@ const Data = (() => {
     s.shifts[id] = items;
     s.index[id] = { finished: !!s.S.val(items, sys === 'yard' ? 'meta:finished' : 'done:3'), names: [...new Set(names)] };
   }
-  async function readShift(sys, id, fresh) {
+  async function readShift(sys, id, fresh, again) { // again: also one that is long over, it may have been corrected since
     const s = SYS[sys], c = conn(s.link);
     if (!c || (s.shifts[id] && !fresh)) return;
     const key = `r:${c.api}:${sys}:${id}`, kept = await idb('readonly', o => o.get(key));
     if (kept && !s.shifts[id]) take(sys, id, kept.items);
-    if (kept && settled(id, kept.at)) return;
+    if (kept && settled(id, kept.at) && !again) return;
     if (['pin', 'lock', 'old'].includes(s.error)) return; // asking again with a wrong code would lock everybody out
     try { const { items } = await call(s.link, s.act + 'report', { id }); take(sys, id, items); s.at = Date.now(); s.error = ''; await idb('readwrite', o => o.put({ items, at: Date.now() }, key)); }
     catch (e) { fail(sys, e); }

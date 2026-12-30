@@ -85,6 +85,7 @@
      door:<d>  {n, empty, type}              e:<id>  {co, cat, n, site, txt}   loaded trailer
      c:<id>    {k, q, site, n}  a count; one empty trailer with its number n counts 1        x:<id>  {title, n, txt}           note / other
      meta:layout {v} the sheet, when it was changed
+     dev:<device> {v, os, at}   who uses the system, taken over by every new shift        name:~ {v}  the report was deleted (what it held has gone:1)
      done:<area> {v}   name:<device> {v}   meta:start {v}   meta:power {v}   meta:finished {v} */
   const live = items => Object.entries(items).filter(([, r]) => !r.del).map(([key, r]) => ({ key, ...r }));
   const byAge = (a, b) => (a.c || a.t) - (b.c || b.t) || (a.key < b.key ? -1 : 1);

@@ -46,6 +46,7 @@ let toastTimer;
 function toast(s, ms = 2500) { const el = document.getElementById('toast'); el.textContent = s; el.classList.toggle('on', !!s); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), ms); }
 
 /* ---- State of the screens. The address says which screen: #live #days #day/<date> #report/<sys>/<shift>/<check|all> #stats #type/<name> #trip/<key> #search/<number> #settings ---- */
+let recheck = ''; // an old yard report is read again each time it is opened
 const ui = { sys: 'both', type: '', fuel: false, state: '', range: 30, sort: {}, month: '' };
 const route = () => { const [v, ...a] = location.hash.slice(1).split('/').map(decodeURIComponent); return { v: v || 'live', a }; };
 const inSys = x => ui.sys === 'both' ? x.sys !== 'yard' : x.sys === ui.sys;
@@ -192,6 +193,7 @@ const VIEWS = {
   report([k, id, r]) {
     const s = SYS[k], items = s && s.shifts[id], title = `<div class="bar"><h2>${k in SYS ? badge(k) : ''} ${go('day/' + id.slice(0, 10), dayText(id.slice(0, 10)))} ${t(id.endsWith('N') ? 'nightShift' : 'dayShift')}</h2></div>`;
     if (!items) { if (s && !D.busy) D.readShift(k, id).then(() => { if (s.shifts[id]) refresh(); }); return title + `<p class="mute empty">${D.busy ? t('loading') + '…' : t('noReport')}</p>`; }
+    if (k === 'yard' && !s.local && recheck !== id) { recheck = id; const was = JSON.stringify(items); D.readShift(k, id, true, true).then(() => { if (JSON.stringify(s.shifts[id]) !== was) refresh(); }); }
     const rep = { id, items }, have = k === 'yard' ? [] : [0, 1, 2, 3].filter(i => s.S.usedRound(items, i)), rounds = r === 'all' ? have : [+r];
     if (k !== 'yard' && !have.length) return title + `<p class="mute empty">${t('noRounds')}</p>`;
     docs = { svg: () => s.S.toSVG(rep, rounds), pdf: () => s.S.toPDF(rep, rounds), name: `${k === 'yard' ? 'yard-report' : k === 'out' ? 'temp-check-outbound' : 'temp-check'}-${id}`, mail: { sys: k, id, part: r === 'all' || k === 'yard' ? '' : s.S.roundName(id, +r) } };
@@ -344,7 +346,7 @@ function showTip(e) {
 for (const ev of ['pointerover', 'focusin', 'pointerdown']) document.addEventListener(ev, showTip);
 addEventListener('scroll', () => tip.classList.remove('on'), { passive: true });
 addEventListener('hashchange', () => {
-  const { v, a } = route(); ui.state = ''; render(true);
+  const { v, a } = route(); ui.state = ''; recheck = ''; render(true);
   const d = v === 'day' ? a[0] : v === 'report' ? a[1].slice(0, 10) : ''; if (d && D.from && d < D.from) D.ensure(d);
 });
 let width = innerWidth; addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; for (const f of charts) f(); } });

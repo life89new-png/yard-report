@@ -38,6 +38,10 @@ const TEXT = {
   companies: ['الشركات', 'Companies'], addCo: ['+ إضافة شركة', '+ Add company'], coHead: ['العنوان على الورقة', 'Title on the sheet'], doorsH: ['الأبواب', 'Doors'], addDoor: ['+ إضافة باب', '+ Add door'], loadsH: ['صفوف الحمولات', 'Load rows'], addLoad: ['+ إضافة صف', '+ Add row'],
   doorNo: ['رقم الباب', 'Door number'], area: ['المنطقة', 'Area'], printIn: ['يُطبع في', 'Printed in'], loadName: ['اسم الصف', 'Row name'], up: ['↑ لفوق', '↑ Move up'], down: ['↓ لتحت', '↓ Move down'], badList: ['تريلات Bad Plastic الثابتة', 'Permanent Bad Plastic trailers'], badHelp: ['رقم بكل سطر', 'One number per line'],
   onRep: ['الأسماء على التقرير', 'Names on the report'], onRepHelp: ['احذف الاسم الزائد، والتريلات تبقى كما هي. عند إنهاء التقرير يبقى فقط اسم من أنهاه.', 'Remove an extra name; the trailers stay. Finishing the report leaves only the name of whoever finished it.'],
+  devs: ['الأجهزة والأشخاص', 'Devices and people'], devsHelp: ['كل جهاز يستخدم النظام يُضاف هنا لحاله أول ما يكتب الموظف اسمه. الحذف يشيله من القائمة فقط، ويرجع إذا بدأ شفت جديد. لمنع شخص من الدخول غيّر رمز الدخول في Google.', 'Every device is added here by itself once its employee enters a name. Deleting only takes it off the list; it returns when it starts another shift. To keep someone out, change the access code in Google.'],
+  thisDev: ['هذا الجهاز', 'this device'], pc: ['كمبيوتر', 'Computer'], lastUse: ['آخر استخدام', 'last used'], change: ['تغيير', 'Change'],
+  editRep: ['تعديل التقرير', 'Edit report'], delRep: ['حذف التقرير', 'Delete report'], delRepHelp: ['ينحذف من كل الأجهزة، ويمكن استرجاعه من أسفل "التقارير السابقة".', 'It goes from every device. It can be brought back from the bottom of Past reports.'], goneReps: ['تقارير محذوفة', 'Deleted reports'], restore: ['استرجاع التقرير', 'Restore report'], restored: ['تم الاسترجاع', 'Restored'],
+  oldEdit: ['أنت تعدّل تقرير قديم. كل تعديل يُحفظ لحاله.', 'You are editing an old report. Every change is saved by itself.'], backNow: ['رجوع للشفت الحالي', 'Back to the current shift'], backFirst: ['ارجع للشفت الحالي أولاً', 'Go back to the current shift first'],
   defaults: ['استرجاع الشيت الأصلي', 'Restore the original sheet'], sure: ['اضغط مرة ثانية للتأكيد', 'Press again to confirm'], sureHelp: ['أي شيء مسجّل عليه بهذا الشفت ينتقل إلى هامش الورقة.', 'Anything recorded on it in this shift moves to the margin of the sheet.'],
   doorTaken: ['الباب موجود عند', 'That door already belongs to'], doorBad: ['اكتب رقم باب صحيح', 'Enter a door number'], doorMax: ['الورقة تتسع لـ 8 أبواب لكل شركة', 'The sheet holds 8 doors for each company'], nameBad: ['اكتب الاسم', 'Enter the name'], pickArea: ['اختر المنطقة', 'Choose the area'],
   offline: ['بدون اتصال – محفوظ على الجهاز', 'Offline – saved on this phone'], shiftOver: ['هذا تقرير شفت سابق. بدك تبدأ شفت جديد؟', 'This report is from an earlier shift. Start a new one?'], none: ['لا يوجد', 'None yet'],
@@ -70,7 +74,10 @@ function localPrev() {
   for (const i of reportIds()) if (i < id) { const its = store.get('r.' + i, {}); if (used(its)) return { id: i, items: its }; }
   return null;
 }
+const GONE = '(deleted)', isGone = its => S.val(its, 'name:~') === GONE; // Google lists every report with its names, so this is how a deleted one is told apart
+let back = store.get('back', null); // {id}: the shift to return to while an old report is being edited
 function put(key, rec) { // every change goes through here
+  if (/^(e|c|door):/.test(key) && isGone(items)) remove('name:~'); // the shift is used again
   const old = items[key];
   const now = Math.max(Date.now(), old ? old.t + 1 : 0);
   items[key] = { c: old && old.c || now, ...rec, t: now };
@@ -79,8 +86,51 @@ function put(key, rec) { // every change goes through here
 }
 const remove = key => put(key, { del: true });
 
+/* ---- The devices. Their records travel from shift to shift in the reports themselves; the newest of each counts ---- */
+const osName = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? 'Android' : 'pc'; };
+function carryDevs() {
+  const all = store.get('devs', {});
+  let mine = false;
+  for (const its of [prev && prev.items, items]) for (const k in its || {}) if (k.startsWith('dev:') && (!all[k] || its[k].t > all[k].t)) all[k] = its[k];
+  store.set('devs', all);
+  if (id && !back) for (const k in all) if (!items[k] || all[k].t > items[k].t) { items[k] = all[k]; mine = true; }
+  if (mine) { store.set('r.' + id, items); edits++; queueSync(); }
+  return all;
+}
+function register(began) { // when a shift begins; a device that was already working is added after its first sync
+  const all = carryDevs(), key = 'dev:' + cfg.dev, r = all[key];
+  if (!id || back || !cfg.name || (r && !began) || (r && !r.del && r.v === cfg.name && r.at === id)) return;
+  put(key, { v: cfg.name, os: osName(), at: id }); carryDevs();
+}
+const devices = () => Object.entries(carryDevs()).filter(([, r]) => !r.del && r.v).map(([key, r]) => ({ key, ...r })).sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : a.v < b.v ? -1 : 1);
+
+/* ---- Old reports: changed, deleted, brought back ---- */
+const HELD = /^(e|c|door|x|name|done):|^meta:(finished|power)$/;
+async function saveOld(rep, change) { // Google first: a deleted report must not come back from another phone
+  const its = JSON.parse(JSON.stringify(rep.items)), now = Date.now();
+  for (const k in its) if (HELD.test(k)) { const r = change(k, its[k]); if (r) its[k] = { ...r, t: Math.max(now, its[k].t + 1) }; }
+  const mark = its['name:~'], gone = !isGone(rep.items);
+  its['name:~'] = { ...(gone ? { v: GONE } : { del: true }), t: Math.max(now, mark ? mark.t + 1 : 0) };
+  if (cfg.api) try { S.merge(its, (await api('sync', { id: rep.id, items: its })).items); }
+  catch (e) { if (e.status === 401) { needPin = true; render(); } else toast(e.status ? `${t('loadFail')} (${e.message})` : t('needNet')); return false; }
+  if (!cfg.api || store.get('r.' + rep.id, null)) store.set('r.' + rep.id, its);
+  if (rep.id === id) items = its;
+  prev = id ? localPrev() : null;
+  return true;
+}
+function openShift(target, its) {
+  id = target; store.set('cur', id); items = its || store.get('r.' + id, {}); store.set('r.' + id, items); store.set('back', back);
+  prev = localPrev(); viewing = null; start = null; localStorage.removeItem('yard.last'); adoptLayout(); goHome(); sync();
+}
+function leaveOld() { // back to the shift that was open before an old report was changed
+  const to = back && back.id; back = null; store.set('back', null);
+  if (to) return openShift(to);
+  id = null; items = {}; prev = null; store.set('cur', null); ACT.toStart();
+}
+
 /* ---- Changes to the sheet. They live in the report (meta:layout) and the next shift takes over the newest ---- */
 function adoptLayout() {
+  if (back) return; // an old report keeps the sheet it was made with
   const mine = items['meta:layout'];
   let best = mine;
   for (const r of [store.get('layout', null), prev && prev.items['meta:layout']]) if (r && r.v && (!best || r.t > best.t)) best = r;
@@ -163,7 +213,7 @@ async function doSync() {
     prev = r.prev || localPrev();
     const changed = S.merge(items, r.items);
     if (changed) store.set('r.' + id, items);
-    adoptLayout();
+    adoptLayout(); register(false);
     if (edits !== before) queueSync(); // typed while this was on its way
     if (changed || prevChanged || !wasOnline) softRender();
     await flushOutbox();
@@ -276,6 +326,7 @@ function countBody(n) {
 
 /* ---- Email addresses ---- */
 const addrField = (n, act) => `<label for="addr">${t('mailNew')}</label><div class="addr"><input id="addr" data-f="addr" class="num" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com" value="${esc(n.addr || '')}">${btn(act, t('add'), 'primary')}</div>`;
+const devBox = n => { const list = devices(); return list.length ? `<h2 style="font-size:18px;margin:26px 0 6px">${t('devs')} (${list.length})</h2><p class="mute">${t('devsHelp')}</p>${list.map(r => `<div class="row"><span><b><bdi>${esc(r.v)}</bdi></b><br><small class="mute">${r.os === 'pc' ? t('pc') : esc(r.os)}${r.key === 'dev:' + cfg.dev ? ` (${t('thisDev')})` : ''} · ${t('lastUse')} ${idText(r.at)}</small></span>${btn('devDel', t(n.dev === r.key ? 'sure' : 'del'), 'danger', r.key)}</div>`).join('')}` : ''; };
 const emailBox = n => `<p class="mute">${t('mailListHelp')}</p>${cfg.emails.map(a => `<div class="row"><span class="num">${esc(a)}</span>${btn('addrDel', t('del'), 'danger', a)}</div>`).join('')}${addrField(n, 'addrAdd')}
     <p style="margin-top:14px">${btn('autoSet', `${cfg.auto ? '☑' : '☐'} ${t('auto')}`, 'wide').replace('<button', `<button role="checkbox" aria-checked="${!!cfg.auto}"`)}</p>`;
 function typedAddresses() { // [] when nothing is typed, null when it is not an address
@@ -300,6 +351,7 @@ async function handOver() { // true when the phone took it
   catch (e) { if (e.name === 'NotAllowedError') toast(t('tapAgain'), 5000); else if (e.name !== 'AbortError') return false; return true; }
 }
 
+let known = !!cfg.name; // this device already has its name; it is asked for once
 const people = () => [...new Set(S.live(items).filter(r => r.key.startsWith('name:') && r.v).map(r => r.v))]; // one name; older reports have one for each device that opened the shift
 function sign() { // the report carries one name: whoever finishes it
   S.live(items).filter(r => r.key.startsWith('name:') && r.key !== 'name:' + cfg.dev).forEach(r => remove(r.key));
@@ -312,7 +364,7 @@ const VIEWS = {
     start = start || suggestShift();
     const target = start, exists = target === id || reportIds().includes(target);
     return `<header><h1>${t('title')}<small>Kroger GLRDC</small></h1>${btn('lang', cfg.lang === 'ar' ? 'English' : 'العربية')}</header>${cfg.api ? '' : `<div class="note">${t(hosted ? 'trial' : 'local')}</div>`}
-    <div class="body"><label for="name">${t('name')}</label><input id="name" data-f="name" value="${esc(cfg.name)}" autocomplete="name">
+    <div class="body"><label for="name">${t('name')}</label>${known ? `<div class="row" style="border:0;padding-top:0"><b style="font-size:22px"><bdi>${esc(cfg.name)}</bdi></b>${btn('rename', t('change'))}</div>` : `<input id="name" data-f="name" value="${esc(cfg.name)}" autocomplete="name">`}
     <label>${t('shift')}</label><div class="seg">${['D', 'N'].map(k => btn('shift', t(k === 'D' ? 'day' : 'night'), start.endsWith(k) ? 'on' : '', k)).join('')}</div>
     <div class="row" style="border:0;margin-bottom:8px">${btn('day', cfg.lang === 'ar' ? '→' : '←', '', -1).replace('<button', `<button aria-label="${t('prevDay')}"`)}<b class="num" id="day" style="font-size:20px">${target.slice(5, 7)}-${target.slice(8, 10)}-${target.slice(2, 4)}</b>${btn('day', cfg.lang === 'ar' ? '←' : '→', '', 1).replace('<button', `<button aria-label="${t('nextDay')}"`)}</div>
     ${btn('begin', exists ? t('resume') : t('start'), 'go wide big')}
@@ -320,13 +372,13 @@ const VIEWS = {
   },
   home() {
     const left = unconfirmed();
-    return head(t('title'), `${cfg.name} · ${idText(id)}`) + quick() + (id < shiftNow() || S.val(items, 'meta:finished') ? `<div class="note">${t(S.val(items, 'meta:finished') ? 'finBanner' : 'shiftOver')}<br>${btn('toStart', t('newShift'))}</div>` : '')
+    return head(t('title'), `${cfg.name} · ${idText(id)}`) + quick() + (back ? `<div class="note">${t('oldEdit')}<br>${btn('backNow', t('backNow'))}</div>` : id < shiftNow() || S.val(items, 'meta:finished') ? `<div class="note">${t(S.val(items, 'meta:finished') ? 'finBanner' : 'shiftOver')}<br>${btn('toStart', t('newShift'))}</div>` : '')
     + `<div class="body"><h2>${t('pick')}</h2><ol class="stops">${L().sites.map(s => {
       const got = s.steps ? s.steps.filter(d => doorRec(d)).length : S.entries(items).filter(r => r.site === s.id).length;
       const old = left.filter(r => r.site === s.id || (s.id === '400' && r.site === 'yard')).length, yard = s.id === '400' ? S.entries(items).filter(r => r.site === 'yard').length : 0;
       const sub = [s.steps ? `${got}/${s.steps.filter(d => !S.LISTS.includes(d)).length} ${t('door')}` : got ? `${got} ${t('trailers')}` : '', yard ? `${yard} Yard` : '', old ? `${old} ${t('prevLeft')}` : ''].filter(Boolean).join(' · ');
       return `<li class="${done(s.id) ? 'done' : ''}">${btn('site', `<span class="dot">${done(s.id) ? '✓' : ''}</span><span><strong><bdi>${s.name}</bdi></strong><small>${sub}</small></span><span class="tag">${done(s.id) ? t('doneTag') : ''}</span>`, '', s.id)}</li>`;
-    }).join('')}</ol><div class="two" style="margin-top:14px">${btn('preview', t('preview'))}${btn('review', t('review'), 'go')}</div>
+    }).join('')}</ol><div class="two" style="margin-top:14px">${btn('preview', t('preview'))}${back && S.val(items, 'meta:finished') ? btn('backNow', t('backNow'), 'go') : btn('review', t('review'), 'go')}</div>
     <div class="two" style="margin-top:8px;grid-template-columns:repeat(3,1fr)">${btn('reset', t('reset'), 'quiet')}${btn('history', t('old'), 'quiet')}${btn('settings', t('settings'), 'quiet')}</div>${people().length > 1 ? `<p style="margin-top:8px">${btn('people', `${t('onRep')}: <bdi>${esc(people().join(', '))}</bdi>`, 'quiet wide')}</p>` : ''}</div>`;
   },
   salvage() {
@@ -380,8 +432,10 @@ const VIEWS = {
   report(n) {
     const rep = n.id === id ? { id, items } : viewing;
     if (!rep) return head(idText(n.id)) + '<div class="body">…</div>';
+    if (isGone(rep.items)) return head(idText(n.id)) + `<div class="body"><h2>${t('goneReps')}</h2><p style="margin-top:14px">${btn('restoreRep', t('restore'), 'go wide big')}</p></div>`;
+    const past = n.id !== id || (id < shiftNow() && !back);
     const canShare = !hosted && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] });
-    return head(idText(n.id)) + `<div class="body" style="flex:none"><div class="two">${cfg.api ? btn('email', t('email'), 'go') : ''}${hosted ? '' : btn('print', t('print'), 'primary')}${btn('pdf', t('pdf'))}${canShare ? btn('share', t('share')) : ''}${btn('zoom', t('zoom'))}${n.fin ? btn('toStart', t('newShift')) : ''}</div>${S.ios && !hosted ? `<p class="mute" style="margin-top:10px">${t('iosHint')}</p>` : ''}</div>
+    return head(idText(n.id)) + `<div class="body" style="flex:none"><div class="two">${cfg.api ? btn('email', t('email'), 'go') : ''}${hosted ? '' : btn('print', t('print'), 'primary')}${btn('pdf', t('pdf'))}${canShare ? btn('share', t('share')) : ''}${btn('zoom', t('zoom'))}${n.fin ? btn('toStart', t('newShift')) : ''}${past && !n.fin ? btn('editRep', t('editRep')) + btn('delRep', t(n.sure ? 'sure' : 'delRep'), 'danger') : ''}</div>${n.sure ? `<p class="mute" style="margin-top:10px">${t('delRepHelp')}</p>` : ''}${S.ios && !hosted ? `<p class="mute" style="margin-top:10px">${t('iosHint')}</p>` : ''}</div>
     <div class="sheets${zoom ? ' zoom' : ''}">${S.toSVG(rep)}</div>`;
   },
   mail(n) { // the saved addresses are chosen from the start; others can be added for this one email
@@ -426,12 +480,13 @@ const VIEWS = {
   editBad(n) { return head(t('badList')) + `<div class="body"><label for="bad">${t('badHelp')}</label><textarea id="bad" data-f="bad" class="num" inputmode="numeric" style="min-height:260px">${esc(n.bad ?? L().def.bad.join('\n'))}</textarea><p style="margin-top:14px">${btn('saveBad', t('save'), 'go wide')}</p></div>`; },
   history() {
     const list = history || reportIds().map(i => { const x = store.get('r.' + i, {}); return { id: i, finished: !!S.val(x, 'meta:finished'), names: S.live(x).filter(r => r.key.startsWith('name:')).map(r => r.v) }; });
-    return head(t('old')) + `<div class="body"><div class="list">${list.map(r => btn('open', `<span>${idText(r.id)}</span><small>${esc(r.names.join(', '))}<br>${t(r.finished ? 'finished' : 'unfinished')}</small>`, '', r.id)).join('') || t('none')}</div></div>`;
+    const gone = list.filter(r => r.names[0] === GONE), rows = l => l.map(r => btn('open', `<span>${idText(r.id)}</span><small>${esc(r.names.join(', '))}<br>${t(r.finished ? 'finished' : 'unfinished')}</small>`, '', r.id)).join('');
+    return head(t('old')) + `<div class="body"><div class="list">${rows(list.filter(r => !gone.includes(r))) || t('none')}</div>${gone.length ? `<h2 style="margin-top:26px">${t('goneReps')}</h2><div class="list">${rows(gone.map(r => ({ ...r, names: [] })))}</div>` : ''}</div>`;
   },
   settings(n) {
     return head(t('settings')) + `<div class="body"><div class="seg">${btn('lang', 'العربية', cfg.lang === 'ar' ? 'on' : '', 'ar')}${btn('lang', 'English', cfg.lang === 'en' ? 'on' : '', 'en')}</div>
     <p style="margin-top:16px">${btn('edit0', t('editSheet'), 'primary wide')}</p>
-    ${cfg.api ? `<h2 style="font-size:18px;margin:26px 0 6px">${t('emails')}</h2>${emailBox(n)}` + `<h2 style="font-size:18px;margin:26px 0 6px">${t('staff')}</h2><p class="mute num" style="overflow-wrap:anywhere">${esc(staffLink())}</p><p style="margin-top:10px">${btn('copyLink', t('copy'), 'wide')}</p><p style="margin-top:8px">${btn('disconnect', t('disconnect'), 'danger quiet wide')}</p>`
+    ${devBox(n)}${cfg.api ? `<h2 style="font-size:18px;margin:26px 0 6px">${t('emails')}</h2>${emailBox(n)}` + `<h2 style="font-size:18px;margin:26px 0 6px">${t('staff')}</h2><p class="mute num" style="overflow-wrap:anywhere">${esc(staffLink())}</p><p style="margin-top:10px">${btn('copyLink', t('copy'), 'wide')}</p><p style="margin-top:8px">${btn('disconnect', t('disconnect'), 'danger quiet wide')}</p>`
     : hosted ? `<p style="margin-top:16px" class="mute">${t('trial')}</p>` : `<label for="gurl">${t('gurl')}</label><input id="gurl" data-f="gurl" class="num" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(n.gurl || '')}"><p style="margin-top:14px">${btn('connect', t('connect'), 'go wide')}</p>`}</div>`;
   },
 };
@@ -515,11 +570,13 @@ const ACT = {
   shift(x) { start = start.slice(0, 10) + (x === 'D' ? '-1D' : '-2N'); render(); },
   day(x) { start = moveDay(start, +x); render(); },
   toStart() { start = null; stack = [{ v: 'start' }]; saveNav(); render(true); },
+  rename() { known = false; render(); document.getElementById('name').focus(); },
   begin() {
     cfg.name = cfg.name.trim(); saveCfg();
     if (!cfg.name) { toast(t('needName')); document.getElementById('name').focus(); return; }
     const target = start, same = target === id;
-    id = target; store.set('cur', id); items = store.get('r.' + id, {}); prev = localPrev(); start = null; adoptLayout();
+    known = true; back = null; store.set('back', null);
+    id = target; store.set('cur', id); items = store.get('r.' + id, {}); prev = localPrev(); start = null; adoptLayout(); register(true);
     if (!S.val(items, 'meta:start')) put('meta:start', { v: Date.now() });
     const last = same && store.get('last', null);
     stack = last && last.length ? last : [{ v: 'home' }];
@@ -535,10 +592,39 @@ const ACT = {
     n.ask = ''; toast(t('saved')); render();
   },
   settings() { push({ v: 'settings' }); },
+  devDel(key) {
+    const n = nav();
+    if (n.dev !== key) { n.dev = key; return render(); }
+    n.dev = ''; const all = carryDevs(), rec = { del: true, t: Math.max(Date.now(), all[key].t + 1) };
+    store.set('devs', { ...all, [key]: rec });
+    if (id && !back) { items[key] = rec; store.set('r.' + id, items); edits++; queueSync(); }
+    render(); toast(t('deleted'));
+  },
+  editRep() {
+    const rep = nav().id === id ? { id, items } : viewing; if (!rep) return;
+    if (rep.id === id) return goHome();
+    if (back && back.id === rep.id) return leaveOld();
+    back = back || { id }; openShift(rep.id, rep.items);
+  },
+  backNow() { leaveOld(); },
+  async delRep() {
+    if (!sure()) return;
+    const n = nav(), rep = n.id === id ? { id, items } : viewing; if (!rep) return;
+    if (syncing) await syncing;
+    if (!await saveOld(rep, (k, r) => r.del ? null : { ...r, del: true, gone: 1 })) return;
+    if (rep.id === id) { id = null; items = {}; prev = null; store.set('cur', null); ACT.toStart(); } else { viewing = null; pop(); if (nav().v === 'history') { pop(); ACT.history(); } }
+    toast(t('deleted'));
+  },
+  async restoreRep() {
+    const n = nav(), rep = n.id === id ? { id, items } : viewing; if (!rep) return;
+    if (!await saveOld(rep, (k, r) => { if (!r.gone) return null; const { del, gone, ...x } = r; return x; })) return;
+    viewing = null; pop(); if (nav().v === 'history') { pop(); ACT.history(); }
+    toast(t('restored'));
+  },
   connect() { const x = apiId((nav().gurl || '').trim()); if (!x) return toast(t('badLink')); Object.assign(cfg, { api: x, pin: '' }); saveCfg(); needPin = true; render(true); },
   disconnect() { Object.assign(cfg, { api: '', pin: '', emails: [], outbox: [] }); saveCfg(); location.hash = ''; needPin = false; online = true; render(true); },
   async copyLink() { try { await navigator.clipboard.writeText(staffLink()); toast(t('copied')); } catch { toast(t('noFile')); } },
-  edit0() { push({ v: 'edit' }); },
+  edit0() { if (back) return toast(t('backFirst')); push({ v: 'edit' }); },
   defaults() { if (!sure()) return; changeLayout(() => JSON.parse(JSON.stringify(S.DEFAULT))); nav().sure = false; saveNav(); render(true); toast(t('saved')); },
   addCo() { push({ v: 'editCo' }); },
   editCo(x) { push({ v: 'editCo', co: x }); },
@@ -600,7 +686,7 @@ const ACT = {
     const s = siteOf(x), places = s && [x, ...(x === '400' ? S.LISTS : [])];
     for (const r of S.live(items)) {
       const [kind, rest] = [r.key.split(':')[0], r.key.slice(r.key.indexOf(':') + 1)];
-      const hit = !s ? kind !== 'name' && !['meta:start', 'meta:layout'].includes(r.key)
+      const hit = !s ? !['name', 'dev'].includes(kind) && !['meta:start', 'meta:layout'].includes(r.key)
         : kind === 'door' ? (s.steps || []).some(d => String(d) === rest) : kind === 'done' ? rest.split('.')[0] === x : (kind === 'e' || kind === 'c') && places.includes(r.site);
       if (hit) remove(r.key);
     }
@@ -751,6 +837,7 @@ setInterval(() => { if (!document.hidden && Date.now() - touched < 600000) sync(
 
 async function boot() {
   if (!cfg.api && !hosted) { cfg.api = apiId(new URLSearchParams(location.hash.slice(1)).get('s') || ''); saveCfg(); } // the link given to the employees
+  if (back) { id = back.id; back = null; store.set('back', null); store.set('cur', id); items = id ? store.get('r.' + id, {}) : {}; stack = [{ v: id ? 'home' : 'start' }]; } // an old report is not left open by accident
   if (id) prev = localPrev();
   adoptLayout();
   render(true);
