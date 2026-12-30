@@ -191,7 +191,7 @@
 
     // Heading
     let y = Y0;
-    const names = live(items).filter(r => r.key.startsWith('name:') && r.v).sort(byAge).map(r => r.v);
+    const fin = items['meta:finished'], names = fin && !fin.del && fin.by ? [fin.by] : live(items).filter(r => r.key.startsWith('name:') && r.v).sort(byAge).map(r => r.v); // whoever finished it
     text('Kroger GLRDC Yard Report', X0 + (XR - X0) * 0.56, y, 9, 0, { a: 'm' });
     text('Name', X0 + 3, y, 8);
     text([...new Set(names)].join(', '), X0 + 50, y, 10, 170, { b: 1, c: INK });

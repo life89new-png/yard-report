@@ -37,7 +37,7 @@ const TEXT = {
   editSheet: ['تعديل الشيت والأبواب', 'Edit sheet and doors'], editHelp: ['التعديل يطبّق على هذا الشفت والشفتات القادمة ولكل الأجهزة. التقارير القديمة تبقى كما هي.', 'Changes apply to this shift, the next ones, and every phone. Old reports stay as they were.'],
   companies: ['الشركات', 'Companies'], addCo: ['+ إضافة شركة', '+ Add company'], coHead: ['العنوان على الورقة', 'Title on the sheet'], doorsH: ['الأبواب', 'Doors'], addDoor: ['+ إضافة باب', '+ Add door'], loadsH: ['صفوف الحمولات', 'Load rows'], addLoad: ['+ إضافة صف', '+ Add row'],
   doorNo: ['رقم الباب', 'Door number'], area: ['المنطقة', 'Area'], printIn: ['يُطبع في', 'Printed in'], loadName: ['اسم الصف', 'Row name'], up: ['↑ لفوق', '↑ Move up'], down: ['↓ لتحت', '↓ Move down'], badList: ['تريلات Bad Plastic الثابتة', 'Permanent Bad Plastic trailers'], badHelp: ['رقم بكل سطر', 'One number per line'],
-  onRep: ['الأسماء على التقرير', 'Names on the report'], onRepHelp: ['كل جهاز فتح هذا الشفت أضاف اسمه. احذف الاسم الزائد، والتريلات تبقى كما هي.', 'Each device that opened this shift added its name. Remove an extra name; the trailers stay.'],
+  onRep: ['الأسماء على التقرير', 'Names on the report'], onRepHelp: ['احذف الاسم الزائد، والتريلات تبقى كما هي. عند إنهاء التقرير يبقى فقط اسم من أنهاه.', 'Remove an extra name; the trailers stay. Finishing the report leaves only the name of whoever finished it.'],
   defaults: ['استرجاع الشيت الأصلي', 'Restore the original sheet'], sure: ['اضغط مرة ثانية للتأكيد', 'Press again to confirm'], sureHelp: ['أي شيء مسجّل عليه بهذا الشفت ينتقل إلى هامش الورقة.', 'Anything recorded on it in this shift moves to the margin of the sheet.'],
   doorTaken: ['الباب موجود عند', 'That door already belongs to'], doorBad: ['اكتب رقم باب صحيح', 'Enter a door number'], doorMax: ['الورقة تتسع لـ 8 أبواب لكل شركة', 'The sheet holds 8 doors for each company'], nameBad: ['اكتب الاسم', 'Enter the name'], pickArea: ['اختر المنطقة', 'Choose the area'],
   offline: ['بدون اتصال – محفوظ على الجهاز', 'Offline – saved on this phone'], shiftOver: ['هذا تقرير شفت سابق. بدك تبدأ شفت جديد؟', 'This report is from an earlier shift. Start a new one?'], none: ['لا يوجد', 'None yet'],
@@ -300,7 +300,12 @@ async function handOver() { // true when the phone took it
   catch (e) { if (e.name === 'NotAllowedError') toast(t('tapAgain'), 5000); else if (e.name !== 'AbortError') return false; return true; }
 }
 
-const people = () => [...new Set(S.live(items).filter(r => r.key.startsWith('name:') && r.v).map(r => r.v))]; // every device that opened the shift added its name
+const people = () => [...new Set(S.live(items).filter(r => r.key.startsWith('name:') && r.v).map(r => r.v))]; // one name; older reports have one for each device that opened the shift
+function sign() { // the report carries one name: whoever finishes it
+  S.live(items).filter(r => r.key.startsWith('name:') && r.key !== 'name:' + cfg.dev).forEach(r => remove(r.key));
+  if (S.val(items, 'name:' + cfg.dev) !== cfg.name) put('name:' + cfg.dev, { v: cfg.name });
+}
+const signOpen = () => { if (nav().id !== id || S.val(items, 'meta:finished')) return; sign(); render(); }; // printed or sent before it was finished: named after who did that
 /* ---- Screens ---- */
 const VIEWS = {
   start() {
@@ -515,7 +520,6 @@ const ACT = {
     if (!cfg.name) { toast(t('needName')); document.getElementById('name').focus(); return; }
     const target = start, same = target === id;
     id = target; store.set('cur', id); items = store.get('r.' + id, {}); prev = localPrev(); start = null; adoptLayout();
-    if (S.val(items, 'name:' + cfg.dev) !== cfg.name) put('name:' + cfg.dev, { v: cfg.name });
     if (!S.val(items, 'meta:start')) put('meta:start', { v: Date.now() });
     const last = same && store.get('last', null);
     stack = last && last.length ? last : [{ v: 'home' }];
@@ -677,7 +681,7 @@ const ACT = {
   preview() { zoom = false; push({ v: 'report', id }); },
   review() { push({ v: 'review' }); },
   finishNow() {
-    put('meta:finished', { v: Date.now() });
+    sign(); put('meta:finished', { v: Date.now(), by: cfg.name });
     stack = [{ v: 'home' }, { v: 'report', id, fin: true }]; zoom = false; saveNav(); render(true);
     if (cfg.api && cfg.auto && cfg.emails.length) sendMail(id); else toast(t('saved'));
   },
@@ -697,21 +701,22 @@ const ACT = {
     if (!to.length) return toast(t('pickOne'));
     if (!usual && !cfg.anyTo) return toast(t('oldCode'), 7000);
     cfg.recent = [...new Set([...to.filter(a => !cfg.emails.includes(a)), ...(cfg.recent || [])])].filter(a => !cfg.emails.includes(a)).slice(0, 6); saveCfg();
-    pop(); sendMail(rid, usual ? null : to);
+    signOpen(); pop(); sendMail(rid, usual ? null : to);
   },
   addrAdd() { const list = typedAddresses(); if (list && list.length) saveAddresses([...cfg.emails, ...list], !!cfg.auto); },
   addrDel(x) { saveAddresses(cfg.emails.filter(a => a !== x), !!cfg.auto); },
   autoSet() { saveAddresses(cfg.emails, !cfg.auto); },
-  async print() { if (!S.ios || !navigator.canShare || !await handOver()) window.print(); },
+  async print() { signOpen(); if (!S.ios || !navigator.canShare || !await handOver()) window.print(); },
   zoom() { zoom = !zoom; render(); },
   async pdf() {
+    signOpen();
     try {
       const f = await reportFile();
       if (hosted) { const d = await window.claude.use('downloads'); if (!d) return toast(t('noFile')); await d.save({ filename: f.name, data: f }); return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     } catch (e) { if (e.code !== 'declined') toast(t('noFile')); }
   },
-  async share() { if (!await handOver()) toast(t('noFile')); },
+  async share() { signOpen(); if (!await handOver()) toast(t('noFile')); },
 };
 const firstOpen = s => { const i = s.steps.findIndex(d => !S.LISTS.includes(d) && !doorRec(d)); return done(s.id) || i < 0 ? 0 : i; };
 
